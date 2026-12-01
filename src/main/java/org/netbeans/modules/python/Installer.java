@@ -3,10 +3,8 @@ package org.netbeans.modules.python;
 import java.io.IOException;
 import java.nio.file.Files;
 import kong.unirest.Unirest;
-import org.openide.awt.CheckForUpdatesProvider;
 import org.openide.modules.ModuleInstall;
 import org.openide.util.Exceptions;
-import org.openide.util.Lookup;
 import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
 import org.openide.util.RequestProcessor;
@@ -26,16 +24,17 @@ public class Installer extends ModuleInstall {
     @Override
     public void restored() {
         Unirest.config().cacheResponses(true);
-        if (NbPreferences.root().getBoolean("autoUpdate", true)) {
-            requestProcessor.post(() -> {
+        // Install the language server when it is missing; reinstall on every start only when the
+        // user asks for it (Options, Python, Lsp Server), as that panel's own default is off.
+        requestProcessor.post(() -> {
+            if (NbPreferences.root().getBoolean("autoUpdate", false) || !PythonUtility.isServerInstalled()) {
                 if (PythonUtility.installLsp(this.getClass().getClassLoader()) != 0) {
                     throw new PythonCustomException(Bundle.CTL_InstallError());
                 }
-            });
-        }
-        UpdateHandler.addUC();
-        CheckForUpdatesProvider checkForUpdatesProvider = Lookup.getDefault().lookup(CheckForUpdatesProvider.class);
-        checkForUpdatesProvider.notifyAvailableUpdates(true);
+            }
+        });
+        // This build is made and updated by its own recipe for NetBeans 32; the maker's update
+        // center is not added, so the IDE never offers the maker's build in place of this one.
     }
 
     @Override

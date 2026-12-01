@@ -167,6 +167,16 @@ public class PythonUtility {
         return ServerVersionLine.names(commandOutput);
     }
 
+    /** Whether the language server's own environment exists and its version line names a server. */
+    public static boolean isServerInstalled() {
+        try {
+            return new File(getLspPythonExe()).canExecute()
+                    && isServerVersionLine(getCommandOutput(new String[]{getLspPythonExe(), "-m", "pylsp", "--version"}, null));
+        } catch (IOException ex) {
+            return false;
+        }
+    }
+
     public static String getServerVersion() throws IOException {
         String commandOutput = getCommandOutput(new String[]{getLspPythonExe(), "-m", "pylsp", "--version"}, null);
         if (!isServerVersionLine(commandOutput)) {

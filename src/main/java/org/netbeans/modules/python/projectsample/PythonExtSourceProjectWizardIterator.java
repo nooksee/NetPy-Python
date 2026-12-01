@@ -6,14 +6,12 @@ import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.text.MessageFormat;
-import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import javax.swing.JComponent;
 import javax.swing.event.ChangeListener;
 import org.apache.commons.io.IOUtils;
-import org.netbeans.api.project.ProjectManager;
 import org.netbeans.api.templates.TemplateRegistration;
 import org.netbeans.spi.project.ui.support.ProjectChooser;
 import org.openide.WizardDescriptor;
@@ -60,19 +58,17 @@ public class PythonExtSourceProjectWizardIterator implements WizardDescriptor./*
         String resourceToString = IOUtils.resourceToString("org/netbeans/modules/python/projectsample/pyproject.toml", Charset.defaultCharset(),
                 this.getClass().getClassLoader());
 
-        Files.writeString(dirF.toPath().resolve("pyproject.toml"), resourceToString,
-                Charset.defaultCharset());
-
-        // Always open top dir as a project:
-        resultSet.add(dir);
-        // Look for nested projects to open as well:
-        Enumeration<? extends FileObject> e = dir.getFolders(true);
-        while (e.hasMoreElements()) {
-            FileObject subfolder = e.nextElement();
-            if (ProjectManager.getDefault().isProject(subfolder)) {
-                resultSet.add(subfolder);
-            }
+        // An existing pyproject.toml belongs to its folder: it is never replaced.
+        if (!Files.exists(dirF.toPath().resolve("pyproject.toml"))) {
+            Files.writeString(dirF.toPath().resolve("pyproject.toml"), resourceToString,
+                    Charset.defaultCharset());
+            dir.refresh();
         }
+
+        // Open the chosen folder only. Nested folders that look like projects are not opened:
+        // opening one writes nbproject/ into it, and a folder of existing sources may hold
+        // copies of other projects (vendored code, archives) that must stay untouched.
+        resultSet.add(dir);
 
         File parent = dirF.getParentFile();
         if (parent != null && parent.exists()) {
