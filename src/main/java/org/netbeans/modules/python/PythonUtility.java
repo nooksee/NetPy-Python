@@ -162,9 +162,14 @@ public class PythonUtility {
         return TERMINAL_PREFS.get("term.fontFamily", "DejaVu Sans Mono");
     }
 
+    /** Whether the output of {@code python -m pylsp --version} names an installed server; see {@link ServerVersionLine}. */
+    public static boolean isServerVersionLine(String commandOutput) {
+        return ServerVersionLine.names(commandOutput);
+    }
+
     public static String getServerVersion() throws IOException {
         String commandOutput = getCommandOutput(new String[]{getLspPythonExe(), "-m", "pylsp", "--version"}, null);
-        if (!commandOutput.startsWith("__main__.py")) {
+        if (!isServerVersionLine(commandOutput)) {
             LOG.log(Level.SEVERE, commandOutput);
             return "UNKNOW";
         }

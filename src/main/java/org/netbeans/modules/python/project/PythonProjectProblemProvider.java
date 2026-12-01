@@ -68,7 +68,7 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
     private void isLspServerInstalled(Collection<ProjectProblem> currentProblems) {
         try {
             String serverVersion = PythonUtility.getServerVersion();
-            if (!serverVersion.startsWith("__main__.py")) {
+            if (!PythonUtility.isServerVersionLine(serverVersion)) {
                 currentProblems.add(ProjectProblem.createError(Bundle.CTL_Server(),
                         Bundle.CTL_ServerNotInstalled(),
                         new LSPServerProblemResolverImpl(project)));
