@@ -444,12 +444,15 @@ public class PythonUtility {
                                 StandardCharsets.UTF_8, cl)
                 );
             }
-            String[] cmd = {
-                PythonUtility.getPlatformPythonExe(),
-                "-m",
-                "venv",
-                PythonUtility.PYLSP_VENV_DIR.toPath().resolve(".venv").toString()
-            };
+            // A server environment whose interpreter no longer runs (its base Python was removed or
+            // upgraded) cannot be repaired in place; --clear makes venv build it afresh.
+            boolean broken = PythonUtility.PYLSP_VENV_DIR.toPath().resolve(".venv").toFile().exists()
+                    && !new File(getLspPythonExe()).canExecute();
+            String[] cmd = broken
+                    ? new String[]{PythonUtility.getPlatformPythonExe(), "-m", "venv", "--clear",
+                        PythonUtility.PYLSP_VENV_DIR.toPath().resolve(".venv").toString()}
+                    : new String[]{PythonUtility.getPlatformPythonExe(), "-m", "venv",
+                        PythonUtility.PYLSP_VENV_DIR.toPath().resolve(".venv").toString()};
 
             int processExecutor = PythonUtility.processExecutor(cmd, Bundle.CTL_CreatePylsp());
             if (processExecutor != 0) {

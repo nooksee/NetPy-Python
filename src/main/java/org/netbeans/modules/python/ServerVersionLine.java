@@ -13,6 +13,6 @@ public final class ServerVersionLine {
     /** Whether the output names an installed server. */
     public static boolean names(String commandOutput) {
         return commandOutput != null
-                && commandOutput.strip().matches("(?s)(__main__\\.py|\\S*python[0-9.]* -m pylsp|pylsp) v\\d.*");
+                && commandOutput.strip().matches("(?s)(__main__\\.py|\\S*pythonw?[0-9.]*t?(\\.exe)? -m pylsp|pylsp) v\\d.*");
     }
 }

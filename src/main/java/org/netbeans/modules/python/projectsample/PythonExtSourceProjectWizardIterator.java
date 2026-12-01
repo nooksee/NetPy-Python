@@ -58,8 +58,11 @@ public class PythonExtSourceProjectWizardIterator implements WizardDescriptor./*
         String resourceToString = IOUtils.resourceToString("org/netbeans/modules/python/projectsample/pyproject.toml", Charset.defaultCharset(),
                 this.getClass().getClassLoader());
 
-        // An existing pyproject.toml belongs to its folder: it is never replaced.
-        if (!Files.exists(dirF.toPath().resolve("pyproject.toml"))) {
+        // A folder that is already a Python project keeps its own files: pyproject.toml is written only
+        // when the folder has none of pyproject.toml, setup.py and setup.cfg.
+        if (!Files.exists(dirF.toPath().resolve("pyproject.toml"))
+                && !Files.exists(dirF.toPath().resolve("setup.py"))
+                && !Files.exists(dirF.toPath().resolve("setup.cfg"))) {
             Files.writeString(dirF.toPath().resolve("pyproject.toml"), resourceToString,
                     Charset.defaultCharset());
             dir.refresh();

@@ -23,6 +23,13 @@ public class PythonServerVersionTest {
     }
 
     @Test
+    public void acceptsTheLineOfPython314OnWindowsAndFreeThreaded() {
+        assertTrue(ServerVersionLine.names("python.exe -m pylsp v1.15.0"));
+        assertTrue(ServerVersionLine.names("pythonw.exe -m pylsp v1.15.0"));
+        assertTrue(ServerVersionLine.names("python3.14t -m pylsp v1.15.0"));
+    }
+
+    @Test
     public void acceptsTheLineOfTheConsoleScript() {
         assertTrue(ServerVersionLine.names("pylsp v1.15.0"));
     }
