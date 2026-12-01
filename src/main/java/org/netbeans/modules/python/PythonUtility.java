@@ -425,7 +425,8 @@ public class PythonUtility {
     public static int installLsp(ClassLoader cl) {
         try {
             if (!PythonUtility.PYLSP_VENV_DIR.exists()) {
-                PythonUtility.PYLSP_VENV_DIR.mkdir();
+                // the folder may be configured (netbeans.python.lsp.dir), so its parents may be missing too
+                Files.createDirectories(PythonUtility.PYLSP_VENV_DIR.toPath());
                 Files.writeString(SETTINGS.toPath(),
                         IOUtils.resourceToString("org/netbeans/modules/python/settings.json",
                                 StandardCharsets.UTF_8, cl)
