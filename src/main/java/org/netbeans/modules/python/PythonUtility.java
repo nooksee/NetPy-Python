@@ -67,7 +67,18 @@ public class PythonUtility {
 
     public static final RequestProcessor RP = new RequestProcessor("Retry RP", 2);
     public static final String PYTHON_MIME_TYPE = "text/x-python";
-    public static final File PYLSP_VENV_DIR = Paths.get(System.getProperty("netbeans.user")).resolve(".pythonlsp").toFile();
+    /**
+     * Where the language server and its settings live: the folder named by the system property
+     * {@code netbeans.python.lsp.dir} when it is set (an install can carry a server it built once, so a
+     * fresh user folder needs no download), otherwise {@code .pythonlsp} in the user folder.
+     */
+    public static final File PYLSP_VENV_DIR = lspDir(System.getProperty("netbeans.python.lsp.dir"), System.getProperty("netbeans.user"));
+
+    static File lspDir(String configured, String userDir) {
+        return configured != null && !configured.isBlank()
+                ? Paths.get(configured).toFile()
+                : Paths.get(userDir).resolve(".pythonlsp").toFile();
+    }
 
     public static final Pattern HOME_PAGE = Pattern.compile(".*Home-page:\\s+(.*)");
     public static final Pattern PAC_VERSIONS = Pattern.compile(".*Available versions:\\s+(.*)");
