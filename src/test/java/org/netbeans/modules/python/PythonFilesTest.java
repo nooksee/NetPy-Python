@@ -1,0 +1,58 @@
+package org.netbeans.modules.python;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * The user's files stay in the user folder whatever server folder an install names; each missing file is
+ * written once and an existing one is never touched.
+ */
+public class PythonFilesTest {
+
+    @Rule
+    public TemporaryFolder tmp = new TemporaryFolder();
+
+    @Test
+    public void withoutAConfiguredFolderBothAreDotPythonlspInTheUserFolder() {
+        Path user = Path.of("/u/.netpy/32");
+        assertEquals(user.resolve(".pythonlsp"), PythonFiles.serverFolder(null, user.toString()));
+        assertEquals(user.resolve(".pythonlsp"), PythonFiles.serverFolder("  ", user.toString()));
+        assertEquals(user.resolve(".pythonlsp"), PythonFiles.userFolder(user.toString()));
+    }
+
+    @Test
+    public void aConfiguredFolderMovesTheServerButNotTheUserFiles() {
+        assertEquals(Path.of("/opt/netpy/netpy/pythonlsp"),
+                PythonFiles.serverFolder("/opt/netpy/netpy/pythonlsp", "/u/.netpy/32"));
+        assertEquals(Path.of("/u/.netpy/32/.pythonlsp"), PythonFiles.userFolder("/u/.netpy/32"));
+    }
+
+    @Test
+    public void theUserFilesAreTheSettingsNotTheHelpers() {
+        assertEquals(List.of("settings.json", "repos.json", "platforms.json", "envs.json"), PythonFiles.USER_FILES);
+        assertEquals(List.of("schema.json", "nb_test_runner.py", "toml_handler.py"), PythonFiles.SERVER_FILES);
+    }
+
+    @Test
+    public void writesWhatIsMissingWithItsParentsAndKeepsWhatExists() throws IOException {
+        Path folder = tmp.getRoot().toPath().resolve("a/b/.pythonlsp");
+        List<String> first = PythonFiles.writeMissing(folder, PythonFiles.USER_FILES, name -> "plugin " + name);
+        assertEquals(PythonFiles.USER_FILES, first);
+        Files.writeString(folder.resolve("platforms.json"), "the user's own", StandardCharsets.UTF_8);
+        Files.delete(folder.resolve("envs.json"));
+        List<String> second = PythonFiles.writeMissing(folder, PythonFiles.USER_FILES, name -> "plugin " + name);
+        assertEquals(List.of("envs.json"), second);
+        assertEquals("the user's own", Files.readString(folder.resolve("platforms.json")));
+        assertEquals("plugin settings.json", Files.readString(folder.resolve("settings.json")));
+        assertTrue(Files.exists(folder.resolve("envs.json")));
+    }
+}

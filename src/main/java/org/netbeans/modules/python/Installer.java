@@ -24,6 +24,12 @@ public class Installer extends ModuleInstall {
     @Override
     public void restored() {
         Unirest.config().cacheResponses(true);
+        // The user's files first, before any window reads them: the user folder of a new install has none.
+        try {
+            PythonUtility.writeMissingFiles(this.getClass().getClassLoader());
+        } catch (IOException ex) {
+            Exceptions.printStackTrace(ex);
+        }
         // Install the language server when it is missing; reinstall on every start only when the
         // user asks for it (Options, Python, Lsp Server), as that panel's own default is off.
         requestProcessor.post(() -> {
@@ -41,7 +47,7 @@ public class Installer extends ModuleInstall {
     public void close() {
         if (super.closing()) {
             try {
-                Files.deleteIfExists(PythonUtility.PYLSP_VENV_DIR.toPath().resolve("lsp_log_file"));
+                Files.deleteIfExists(PythonUtility.LSP_LOG.toPath());
             } catch (IOException ex) {
                 Exceptions.printStackTrace(ex);
             }

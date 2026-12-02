@@ -22,7 +22,7 @@ public class PythonLspClient implements LanguageServerProvider {
                     "pylsp",
                     "--verbose",
                     "--log-file",
-                    PythonUtility.PYLSP_VENV_DIR.toPath().resolve("lsp_log_file").toString()
+                    PythonUtility.LSP_LOG.toString()
             //,
             //"-v"
             )

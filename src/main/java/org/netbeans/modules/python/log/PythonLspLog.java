@@ -23,7 +23,7 @@ import org.openide.util.NbBundle.Messages;
 @Messages("CTL_PythonLspLog=Python Lsp Log")
 public final class PythonLspLog implements ActionListener {
 
-    static final File f = PythonUtility.PYLSP_VENV_DIR.toPath().resolve("lsp_log_file").toFile();
+    static final File f = PythonUtility.LSP_LOG;
 
     @Override
     public void actionPerformed(ActionEvent e) {

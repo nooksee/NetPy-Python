@@ -68,17 +68,22 @@ public class PythonUtility {
     public static final RequestProcessor RP = new RequestProcessor("Retry RP", 2);
     public static final String PYTHON_MIME_TYPE = "text/x-python";
     /**
-     * Where the language server and its settings live: the folder named by the system property
-     * {@code netbeans.python.lsp.dir} when it is set (an install can carry a server it built once, so a
-     * fresh user folder needs no download), otherwise {@code .pythonlsp} in the user folder.
+     * Where the language server's environment and the plugin's helper files live: the folder named by the
+     * system property {@code netbeans.python.lsp.dir} when it is set (an install can carry a server it built
+     * once, so a fresh user folder needs no download), otherwise {@code .pythonlsp} in the user folder.
+     * See {@link PythonFiles}.
      */
-    public static final File PYLSP_VENV_DIR = lspDir(System.getProperty("netbeans.python.lsp.dir"), System.getProperty("netbeans.user"));
+    public static final File PYLSP_VENV_DIR = PythonFiles.serverFolder(System.getProperty("netbeans.python.lsp.dir"),
+            System.getProperty("netbeans.user")).toFile();
 
-    static File lspDir(String configured, String userDir) {
-        return configured != null && !configured.isBlank()
-                ? Paths.get(configured).toFile()
-                : Paths.get(userDir).resolve(".pythonlsp").toFile();
-    }
+    /**
+     * Where the user's own files live (server settings, package repositories, platforms, environments, the
+     * server's log): always {@code .pythonlsp} in the user folder, so they survive a new install.
+     */
+    public static final File PYLSP_USER_DIR = PythonFiles.userFolder(System.getProperty("netbeans.user")).toFile();
+
+    /** The language server's log. */
+    public static final File LSP_LOG = PYLSP_USER_DIR.toPath().resolve(PythonFiles.LOG_FILE).toFile();
 
     public static final Pattern HOME_PAGE = Pattern.compile(".*Home-page:\\s+(.*)");
     public static final Pattern PAC_VERSIONS = Pattern.compile(".*Available versions:\\s+(.*)");
@@ -150,11 +155,11 @@ public class PythonUtility {
         "poetry"
     };
 
-    public static final File SETTINGS = PythonUtility.PYLSP_VENV_DIR.toPath().resolve("settings.json").toFile();
+    public static final File SETTINGS = PythonUtility.PYLSP_USER_DIR.toPath().resolve("settings.json").toFile();
     public static final File SETTINGS_SCHEMA = PythonUtility.PYLSP_VENV_DIR.toPath().resolve("schema.json").toFile();
-    public static final File REPOS = PythonUtility.PYLSP_VENV_DIR.toPath().resolve("repos.json").toFile();
-    public static final File PLATFORMS = PythonUtility.PYLSP_VENV_DIR.toPath().resolve("platforms.json").toFile();
-    public static final File ENVS = PythonUtility.PYLSP_VENV_DIR.toPath().resolve("envs.json").toFile();
+    public static final File REPOS = PythonUtility.PYLSP_USER_DIR.toPath().resolve("repos.json").toFile();
+    public static final File PLATFORMS = PythonUtility.PYLSP_USER_DIR.toPath().resolve("platforms.json").toFile();
+    public static final File ENVS = PythonUtility.PYLSP_USER_DIR.toPath().resolve("envs.json").toFile();
     public static final File TEST_RUNNER = PythonUtility.PYLSP_VENV_DIR.toPath().resolve("nb_test_runner.py").toFile();
     public static final File TOML_HANDLER = PythonUtility.PYLSP_VENV_DIR.toPath().resolve("toml_handler.py").toFile();
 
@@ -422,40 +427,21 @@ public class PythonUtility {
         "CTL_PylspInstallIssue=Issue when creating Pylsp environment.",
         "CTL_PylspRetry=Retry"
     })
+    /**
+     * Writes each of the user's files that the user folder lacks and each helper file that the server folder
+     * lacks, from the copies inside the plugin. A file that exists is never written.
+     */
+    public static void writeMissingFiles(ClassLoader cl) throws IOException {
+        PythonFiles.Content plugin = name -> IOUtils.resourceToString("org/netbeans/modules/python/" + name,
+                StandardCharsets.UTF_8, cl);
+        PythonFiles.writeMissing(PYLSP_USER_DIR.toPath(), PythonFiles.USER_FILES, plugin);
+        PythonFiles.writeMissing(PYLSP_VENV_DIR.toPath(), PythonFiles.SERVER_FILES, plugin);
+    }
+
     public static int installLsp(ClassLoader cl) {
         try {
-            if (!PythonUtility.PYLSP_VENV_DIR.exists()) {
-                // the folder may be configured (netbeans.python.lsp.dir), so its parents may be missing too
-                Files.createDirectories(PythonUtility.PYLSP_VENV_DIR.toPath());
-                Files.writeString(SETTINGS.toPath(),
-                        IOUtils.resourceToString("org/netbeans/modules/python/settings.json",
-                                StandardCharsets.UTF_8, cl)
-                );
-                Files.writeString(SETTINGS_SCHEMA.toPath(),
-                        IOUtils.resourceToString("org/netbeans/modules/python/schema.json",
-                                StandardCharsets.UTF_8, cl)
-                );
-                Files.writeString(REPOS.toPath(),
-                        IOUtils.resourceToString("org/netbeans/modules/python/repos.json",
-                                StandardCharsets.UTF_8, cl)
-                );
-                Files.writeString(PLATFORMS.toPath(),
-                        IOUtils.resourceToString("org/netbeans/modules/python/platforms.json",
-                                StandardCharsets.UTF_8, cl)
-                );
-                Files.writeString(ENVS.toPath(),
-                        IOUtils.resourceToString("org/netbeans/modules/python/envs.json",
-                                StandardCharsets.UTF_8, cl)
-                );
-                Files.writeString(TEST_RUNNER.toPath(),
-                        IOUtils.resourceToString("org/netbeans/modules/python/nb_test_runner.py",
-                                StandardCharsets.UTF_8, cl)
-                );
-                Files.writeString(TOML_HANDLER.toPath(),
-                        IOUtils.resourceToString("org/netbeans/modules/python/toml_handler.py",
-                                StandardCharsets.UTF_8, cl)
-                );
-            }
+            // the server folder may be configured (netbeans.python.lsp.dir), so its parents may be missing too
+            writeMissingFiles(cl);
             // A server environment whose interpreter no longer runs (its base Python was removed or
             // upgraded) cannot be repaired in place; --clear makes venv build it afresh.
             boolean broken = PythonUtility.PYLSP_VENV_DIR.toPath().resolve(".venv").toFile().exists()
