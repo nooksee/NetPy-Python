@@ -184,17 +184,23 @@ public class PythonUtility {
     }
 
     /** Whether the language server's own environment exists and its version line names a server. */
+    /**
+     * The server counts as installed when its interpreter runs, the server answers its version, and every
+     * package of LSP_DEPS is there; a half-finished install is so repaired. Python runs with -I, so no file in
+     * the working folder can shadow a module the server imports.
+     */
     public static boolean isServerInstalled() {
         try {
             return new File(getLspPythonExe()).canExecute()
-                    && isServerVersionLine(getCommandOutput(new String[]{getLspPythonExe(), "-m", "pylsp", "--version"}, null));
+                    && isServerVersionLine(getCommandOutput(new String[]{getLspPythonExe(), "-I", "-m", "pylsp", "--version"}, null))
+                    && ServerPackages.missing(getCommandOutput(ServerPackages.command(getLspPythonExe(), LSP_DEPS), null)).isEmpty();
         } catch (IOException ex) {
             return false;
         }
     }
 
     public static String getServerVersion() throws IOException {
-        String commandOutput = getCommandOutput(new String[]{getLspPythonExe(), "-m", "pylsp", "--version"}, null);
+        String commandOutput = getCommandOutput(new String[]{getLspPythonExe(), "-I", "-m", "pylsp", "--version"}, null);
         if (!isServerVersionLine(commandOutput)) {
             LOG.log(Level.SEVERE, commandOutput);
             return "UNKNOW";

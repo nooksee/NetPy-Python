@@ -18,7 +18,7 @@ public class PythonProjectFactory implements ProjectFactory2 {
             .loadImage("org/netbeans/modules/python/python-2.png", true));
 
     //Specifies when a project is a project, i.e.,
-    //if "pyproject.toml" is present in a folder:
+    //if "pyproject.toml", "setup.py" or "setup.cfg" is present in a folder:
     @Override
     public boolean isProject(FileObject projectDirectory) {
         return isProject2(projectDirectory) != null;
@@ -40,7 +40,8 @@ public class PythonProjectFactory implements ProjectFactory2 {
     @Override
     public ProjectManager.Result isProject2(FileObject projectDirectory) {
         if (projectDirectory.getFileObject("pyproject.toml") != null
-                || projectDirectory.getFileObject("setup.py") != null) {
+                || projectDirectory.getFileObject("setup.py") != null
+                || projectDirectory.getFileObject("setup.cfg") != null) {
             return new ProjectManager.Result(IMAGE);
         }
         return null;

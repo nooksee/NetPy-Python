@@ -78,7 +78,10 @@ public class PythonExtSourceProjectWizardIterator implements WizardDescriptor./*
             ProjectChooser.setProjectsFolder(parent);
         }
 
-        resultSet.add(dir.getFileObject("pyproject.toml"));
+        FileObject pyproject = dir.getFileObject("pyproject.toml");
+        if (pyproject != null) {
+            resultSet.add(pyproject);
+        }
 
         return resultSet;
     }

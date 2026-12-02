@@ -590,7 +590,8 @@ public class PythonProject implements Project {
                                     .toString())) != null);
                 case ActionProvider.COMMAND_BUILD:
                     return projectDir.getFileObject("pyproject.toml") != null
-                            || projectDir.getFileObject("setup.py") != null;
+                            || projectDir.getFileObject("setup.py") != null
+                            || projectDir.getFileObject("setup.cfg") != null;
                 case ActionProvider.COMMAND_CLEAN:
                     return projectDir.getFileObject("dist") != null;
                 case ActionProvider.COMMAND_TEST:

@@ -18,6 +18,9 @@ public class PythonLspClient implements LanguageServerProvider {
         try {
             Process p = new ProcessBuilder(
                     PythonUtility.getLspPythonExe(),
+                    // isolated: no file in the IDE's working folder, which may be an opened project,
+                    // can shadow a module the server imports
+                    "-I",
                     "-m",
                     "pylsp",
                     "--verbose",
