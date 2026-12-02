@@ -20,9 +20,16 @@ public class ServerPackagesTest {
     }
 
     @Test
-    public void theCheckRunsIsolatedWithTheNames() {
-        assertArrayEquals(new String[]{"/v/bin/python", "-I", "-c", ServerPackages.CHECK, "python-lsp-server", "pdoc"},
-                ServerPackages.command("/v/bin/python", "python-lsp-server[all]", "pdoc"));
+    public void theCheckRunsIsolatedAndKeepsTheExtras() {
+        assertArrayEquals(new String[]{"/v/bin/python", "-I", "-c", ServerPackages.CHECK, "python-lsp-server[all]", "pdoc"},
+                ServerPackages.command("/v/bin/python", "python-lsp-server[all]", "pdoc>=14"));
+    }
+
+    @Test
+    public void theCheckIsOnePythonProgramThatAnswersOnOneLine() {
+        assertTrue(ServerPackages.CHECK.startsWith("import importlib.metadata as m, re, sys\n"));
+        assertTrue(ServerPackages.CHECK.contains("print('missing:' + ' '.join(missing))\n"));
+        assertTrue(ServerPackages.CHECK.contains("q.marker.evaluate({'extra': e})"));
     }
 
     @Test

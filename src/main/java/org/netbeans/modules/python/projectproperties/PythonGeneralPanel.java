@@ -145,64 +145,81 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
 
     private void loadProperties() {
         try {
-            try (FileConfig conf = FileConfig.of(FileUtil.toFile(project.getProjectDirectory()
-                    .getFileObject("pyproject.toml")))) {
+            FileObject pyproject = project.getProjectDirectory().getFileObject("pyproject.toml");
+            boolean hasPyproject = pyproject != null;
+            // a project made of setup.py or setup.cfg alone has no pyproject.toml to show or write: its name,
+            // version and description are shown from the folder and left read-only
+            projectNameTextField.setEditable(hasPyproject);
+            versionTextField.setEditable(hasPyproject);
+            descriptionTextArea.setEditable(hasPyproject);
+            if (!hasPyproject) {
+                projectNameTextField.setText(project.getProjectDirectory().getName());
+                versionTextField.setText("");
+                descriptionTextArea.setText("");
+                loadInterpreters(false);
+                return;
+            }
+            try (FileConfig conf = FileConfig.of(FileUtil.toFile(pyproject))) {
                 conf.load();
                 boolean isPoetry = PythonUtility.isPoetry(project);
                 projectNameTextField.setText(conf.getOrElse(isPoetry ? "tool.poetry.name" : "project.name", project
                         .getProjectDirectory().getName()));
                 versionTextField.setText(conf.get(isPoetry ? "tool.poetry.version" : "project.version"));
                 descriptionTextArea.setText(conf.get(isPoetry ? "tool.poetry.description" : "project.description"));
-                FileObject projectDirectory = project.getProjectDirectory();
-                FileObject fileObjectW = projectDirectory
-                        .getFileObject(".venv\\Scripts\\python", "exe");
-                FileObject fileObjectP = projectDirectory
-                        .getFileObject(".venv/bin/python");
-                HashSet<Pair> pyPlat = new HashSet();
-                if (fileObjectW != null) {
-//                    pythonComboBox.addItem(Pair.of("(.venv) " + PythonUtility
-//                            .getVersion(fileObjectW.getPath()), fileObjectW.getPath()));
-                    pyPlat.add(Pair.of("(.venv) " + PythonUtility
-                            .getVersion(Paths.get(fileObjectW.getPath()).toString()), Paths.get(fileObjectW.getPath())
-                            .toString()));
-                } else if (fileObjectP != null) {
-//                    pythonComboBox.addItem(Pair.of("(.venv) " + PythonUtility
-//                            .getVersion(fileObjectP.getPath()), fileObjectP.getPath()));
-                    pyPlat.add(Pair.of("(.venv) " + PythonUtility
-                            .getVersion(Paths.get(fileObjectP.getPath()).toString()),
-                            Paths.get(fileObjectP.getPath()).toString()));
-                } else if (isPoetry) {
-                    String lspPythonExe = PythonUtility.getLspPythonExe();
-                    String poetryPythonPath = PythonUtility.getPoetryPythonPath(lspPythonExe, project.getProjectDirectory());
-                    if (!poetryPythonPath.equals(lspPythonExe)) {
-                        pyPlat.add(Pair.of(PythonUtility.getVersion(poetryPythonPath), poetryPythonPath));
-                    }
-
-                }
-                Properties prop = PythonUtility.getProperties(project, false);
-                Object python_path = prop.get("nbproject.python_path");
-                if (python_path != null && !python_path.toString().isEmpty()) {
-//                    pythonComboBox.addItem(Pair.of(PythonUtility
-//                            .getVersion(python_path.toString()), python_path.toString()));
-                    pyPlat.add(Pair.of(PythonUtility
-                            .getVersion(python_path.toString()), python_path.toString()));
-                }
-                for (Pair pair : pyPlat) {
-                    //FIXME #57 Need work here
-                    pythonComboBox.addItem(pair);
-                }
-                for (Quartet<String, String, String, Boolean> pythonExe : PythonPlatformManager.getPythonExes()) {
-                    String exe = pythonExe.getValue1();
-                    Pair<String, String> of = Pair.of(pythonExe.getValue0(), exe);
-                    if (exe.equals(python_path)) {
-                        pythonComboBox.setSelectedItem(of);
-                        continue;
-                    }
-                    pythonComboBox.addItem(of);
-                }
+                loadInterpreters(isPoetry);
             }
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
+        }
+    }
+
+    private void loadInterpreters(boolean isPoetry) throws IOException {
+        FileObject projectDirectory = project.getProjectDirectory();
+        FileObject fileObjectW = projectDirectory
+                .getFileObject(".venv\\Scripts\\python", "exe");
+        FileObject fileObjectP = projectDirectory
+                .getFileObject(".venv/bin/python");
+        HashSet<Pair> pyPlat = new HashSet();
+        if (fileObjectW != null) {
+//                    pythonComboBox.addItem(Pair.of("(.venv) " + PythonUtility
+//                            .getVersion(fileObjectW.getPath()), fileObjectW.getPath()));
+            pyPlat.add(Pair.of("(.venv) " + PythonUtility
+                    .getVersion(Paths.get(fileObjectW.getPath()).toString()), Paths.get(fileObjectW.getPath())
+                    .toString()));
+        } else if (fileObjectP != null) {
+//                    pythonComboBox.addItem(Pair.of("(.venv) " + PythonUtility
+//                            .getVersion(fileObjectP.getPath()), fileObjectP.getPath()));
+            pyPlat.add(Pair.of("(.venv) " + PythonUtility
+                    .getVersion(Paths.get(fileObjectP.getPath()).toString()),
+                    Paths.get(fileObjectP.getPath()).toString()));
+        } else if (isPoetry) {
+            String lspPythonExe = PythonUtility.getLspPythonExe();
+            String poetryPythonPath = PythonUtility.getPoetryPythonPath(lspPythonExe, project.getProjectDirectory());
+            if (!poetryPythonPath.equals(lspPythonExe)) {
+                pyPlat.add(Pair.of(PythonUtility.getVersion(poetryPythonPath), poetryPythonPath));
+            }
+
+        }
+        Properties prop = PythonUtility.getProperties(project, false);
+        Object python_path = prop.get("nbproject.python_path");
+        if (python_path != null && !python_path.toString().isEmpty()) {
+//                    pythonComboBox.addItem(Pair.of(PythonUtility
+//                            .getVersion(python_path.toString()), python_path.toString()));
+            pyPlat.add(Pair.of(PythonUtility
+                    .getVersion(python_path.toString()), python_path.toString()));
+        }
+        for (Pair pair : pyPlat) {
+            //FIXME #57 Need work here
+            pythonComboBox.addItem(pair);
+        }
+        for (Quartet<String, String, String, Boolean> pythonExe : PythonPlatformManager.getPythonExes()) {
+            String exe = pythonExe.getValue1();
+            Pair<String, String> of = Pair.of(pythonExe.getValue0(), exe);
+            if (exe.equals(python_path)) {
+                pythonComboBox.setSelectedItem(of);
+                continue;
+            }
+            pythonComboBox.addItem(of);
         }
     }
 
@@ -227,18 +244,20 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
             //FIXME-EXTERNAL This is a workaround until https://github.com/TheElectronWill/night-config/issues/123
             //is fixed
             File tomlHandler = PythonUtility.TOML_HANDLER;
-            String[] cmd = {
-                PythonUtility.getLspPythonExe(),
-                tomlHandler.toPath().toString(),
-                toFile.toPath().toString(),
-                projectName,
-                version,
-                descr,
-                py,
-                PythonUtility.getProjectType(toFile)
-            };
+            if (toFile != null) {
+                String[] cmd = {
+                    PythonUtility.getLspPythonExe(),
+                    tomlHandler.toPath().toString(),
+                    toFile.toPath().toString(),
+                    projectName,
+                    version,
+                    descr,
+                    py,
+                    PythonUtility.getProjectType(toFile)
+                };
 
-            PythonUtility.processExecutor(cmd, "Update Properties");
+                PythonUtility.processExecutor(cmd, "Update Properties");
+            }
 
             Properties prop = PythonUtility.getProperties(project, false);
             prop.setProperty("nbproject.python_path", selectedItem != null

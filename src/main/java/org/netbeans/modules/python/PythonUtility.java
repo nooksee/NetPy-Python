@@ -453,9 +453,9 @@ public class PythonUtility {
             boolean broken = PythonUtility.PYLSP_VENV_DIR.toPath().resolve(".venv").toFile().exists()
                     && !new File(getLspPythonExe()).canExecute();
             String[] cmd = broken
-                    ? new String[]{PythonUtility.getPlatformPythonExe(), "-m", "venv", "--clear",
+                    ? new String[]{PythonUtility.getPlatformPythonExe(), "-I", "-m", "venv", "--clear",
                         PythonUtility.PYLSP_VENV_DIR.toPath().resolve(".venv").toString()}
-                    : new String[]{PythonUtility.getPlatformPythonExe(), "-m", "venv",
+                    : new String[]{PythonUtility.getPlatformPythonExe(), "-I", "-m", "venv",
                         PythonUtility.PYLSP_VENV_DIR.toPath().resolve(".venv").toString()};
 
             int processExecutor = PythonUtility.processExecutor(cmd, Bundle.CTL_CreatePylsp());
@@ -490,7 +490,8 @@ public class PythonUtility {
         "CTL_MissingDeps=Missing dependency:"
     })
     public static int finish() {
-        String[] cmd = {PythonUtility.getLspPythonExe(), "-m", "pip", "install", "--upgrade"};
+        // isolated (-I), like the completeness check: a package on the IDE's PYTHONPATH must not count as installed
+        String[] cmd = {PythonUtility.getLspPythonExe(), "-I", "-m", "pip", "install", "--upgrade"};
         return processExecutor(ArrayUtils.addAll(cmd, LSP_DEPS), Bundle.CTL_InstallDeps());
     }
 

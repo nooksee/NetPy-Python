@@ -64,6 +64,15 @@ public class PythonBuild {
             } else if (isPoetry) {
                 asList1 = Arrays.asList(/*osShell[1],*/PythonUtility.getProjectPythonExe(context),
                         "-m", "poetry", "build");
+            } else if (owner != null && owner.getProjectDirectory()
+                    .getFileObject("setup.cfg") != null) {
+                // setuptools builds a setup.cfg-only project through PEP 517 (its fallback supplies setup.py)
+                asList1 = Arrays.asList(/*osShell[1],*/PythonUtility.getProjectPythonExe(context),
+                        "-m", "build");
+            }
+            if (asList1 == null) {
+                StatusDisplayer.getDefault().setStatusText("Nothing to build: no pyproject.toml, setup.py or setup.cfg");
+                return;
             }
             argList.addAll(asList1);
             argList.addAll(Arrays.asList(params));
