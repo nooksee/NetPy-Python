@@ -12,6 +12,25 @@
             "additionalProperties": true,
             "type": "object",
             "properties": {
+                "ruff": {
+                    "additionalProperties": true,
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "default": true,
+                            "type": "boolean"
+                        },
+                        "formatEnabled": {
+                            "default": true,
+                            "type": "boolean"
+                        },
+                        "lineLength": {
+                            "default": 80,
+                            "minimum": 1,
+                            "type": "integer"
+                        }
+                    }
+                },
                 "autopep8": {
                     "additionalProperties": true,
                     "type": "object",

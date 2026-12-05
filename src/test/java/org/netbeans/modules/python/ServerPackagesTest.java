@@ -44,6 +44,13 @@ public class ServerPackagesTest {
     }
 
     @Test
+    public void aServerWithoutRuffNeedsRepair() {
+        assertEquals(List.of("python-lsp-ruff"), ServerPackages.missing("missing:python-lsp-ruff\n"));
+        assertArrayEquals(new String[]{"/v/bin/python", "-I", "-c", ServerPackages.CHECK, "python-lsp-ruff"},
+                ServerPackages.command("/v/bin/python", "python-lsp-ruff"));
+    }
+
+    @Test
     public void noAnswerMeansNotInstalled() {
         assertEquals(List.of("?"), ServerPackages.missing("Traceback (most recent call last):\n  ...\n"));
         assertEquals(List.of("?"), ServerPackages.missing(""));

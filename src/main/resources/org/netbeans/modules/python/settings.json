@@ -4,6 +4,11 @@
         "pycodestyle"
     ],
     "plugins": {
+        "ruff": {
+            "enabled": true,
+            "formatEnabled": true,
+            "lineLength": 80
+        },
         "isort": {
             "enabled": true
         },
@@ -76,7 +81,7 @@
             "modules": []
         },
         "pycodestyle": {
-            "enabled": true,
+            "enabled": false,
             "exclude": [],
             "filename": [],
             "select": [
@@ -100,7 +105,7 @@
             "matchDir": "[^\\.].*"
         },
         "pyflakes": {
-            "enabled": true
+            "enabled": false
         },
         "pylint": {
             "enabled": false,
@@ -131,7 +136,7 @@
             "strict": false
         },
         "black": {
-            "enabled": true,
+            "enabled": false,
             "cache_config": false,
             "line_length": 80,
             "preview": false

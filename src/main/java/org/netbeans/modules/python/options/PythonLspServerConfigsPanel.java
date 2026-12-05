@@ -29,6 +29,7 @@ import org.eclipse.lsp4j.DidChangeConfigurationParams;
 import org.netbeans.modules.lsp.client.LSPBindings;
 import org.netbeans.modules.python.Installer;
 import org.netbeans.modules.python.PythonUtility;
+import org.netbeans.modules.python.PythonLspSettings;
 import org.openide.util.Exceptions;
 import org.openide.util.NbPreferences;
 import org.openide.util.Pair;
@@ -43,6 +44,7 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
     public static String[] PACKAGES = {
         "pylsp",
         "python-lsp-isort",
+        "python-lsp-ruff",
         "pylsp-mypy",
         "pylsp-rope",
         "black",
@@ -300,11 +302,9 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
                                 new TypeToken<HashMap<String, Object>>() {
                                 }.getType());
                 if (settings != null) {
-                    Map<String, Object> paramsObject = new HashMap<>();
+                    Map<String, Object> paramsObject = PythonLspSettings.payload(jsonSettings);
                     NbPreferences.root().putBoolean("auto_pop_completion",
                             (boolean) settings.getOrDefault("auto_pop_completion", true));
-                    settings.remove("auto_pop_completion");
-                    paramsObject.put("pylsp", settings);
                     DidChangeConfigurationParams params = new DidChangeConfigurationParams(paramsObject);
                     LSPBindings.getAllBindings().forEach(server -> {
                         server.getWorkspaceService().didChangeConfiguration(params);

@@ -1,13 +1,8 @@
 package org.netbeans.modules.python.project;
 
-import com.google.common.reflect.TypeToken;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.ToNumberPolicy;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.eclipse.lsp4j.DidChangeConfigurationParams;
@@ -16,6 +11,7 @@ import org.netbeans.api.project.ui.ProjectProblems;
 import org.netbeans.modules.lsp.client.LSPBindings;
 import org.netbeans.modules.parsing.api.indexing.IndexingManager;
 import org.netbeans.modules.python.PythonUtility;
+import org.netbeans.modules.python.PythonLspSettings;
 import org.netbeans.spi.project.ui.ProjectOpenedHook;
 import org.openide.filesystems.FileObject;
 import org.openide.util.Exceptions;
@@ -54,17 +50,9 @@ public class PythonProjectOpenedHook extends ProjectOpenedHook {
 
         try {
             LSPBindings.ensureServerRunning(project, PythonUtility.PYTHON_MIME_TYPE);
-            Gson create = new GsonBuilder()
-                    .setObjectToNumberStrategy(ToNumberPolicy.BIG_DECIMAL).create();
-            Map<String, Object> settings = create
-                    .fromJson(Files.readString(
-                            PythonUtility.SETTINGS.toPath()),
-                            new TypeToken<HashMap<String, Object>>() {
-                            }.getType());
-            if (settings != null) {
-                Map<String, Object> paramsObject = new HashMap<>();
-                settings.remove("auto_pop_completion");
-                paramsObject.put("pylsp", settings);
+            Map<String, Object> paramsObject = PythonLspSettings.payload(
+                    Files.readString(PythonUtility.SETTINGS.toPath()));
+            if (paramsObject != null) {
                 DidChangeConfigurationParams params = new DidChangeConfigurationParams(paramsObject);
                 List<LSPBindings> bindingsImpl = LSPBindings.getBindingsImpl(project, projectDir,
                         PythonUtility.PYTHON_MIME_TYPE);

@@ -140,6 +140,7 @@ public class PythonUtility {
     public static String[] LSP_DEPS = new String[]{
         "python-lsp-server[all]",
         "python-lsp-isort",
+        "python-lsp-ruff",
         "pylsp-mypy",
         "pylsp-rope",
         "black",
