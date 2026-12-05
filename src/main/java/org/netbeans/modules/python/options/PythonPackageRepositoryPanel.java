@@ -16,27 +16,57 @@ import org.netbeans.api.keyring.Keyring;
 import org.netbeans.modules.python.PythonUtility;
 import org.netbeans.modules.python.packagemanager.PythonPackageManagerTopComponent;
 import org.openide.util.Exceptions;
+import org.openide.util.NbBundle;
 import org.openide.windows.TopComponent;
 import org.openide.windows.WindowManager;
 
 final class PythonPackageRepositoryPanel extends javax.swing.JPanel {
 
     private final PythonPackageRepositoryOptionsPanelController controller;
+    private final RepositoryPasswords passwords;
+    private final Runnable repositoriesChanged;
     File file;
 
     PythonPackageRepositoryPanel(PythonPackageRepositoryOptionsPanelController controller) {
+        this(controller, PythonUtility.REPOS, new RepositoryPasswords() {
+            @Override
+            public char[] read(String login) {
+                return Keyring.read(login);
+            }
+
+            @Override
+            public void save(String login, char[] password) {
+                Keyring.save(login, password, "Repo pass");
+            }
+        }, PythonPackageRepositoryPanel::refreshPackageManager);
+    }
+
+    /** The supplied services also let a panel trial use only invented files and credentials. */
+    @NbBundle.Messages({
+        "CTL_BuiltInPyPI=PyPI (built-in, always used)",
+        "CTL_ExtraPackageIndexes=<html>Extra or private package indexes go here.<br>PyPI is always used.</html>"
+    })
+    PythonPackageRepositoryPanel(PythonPackageRepositoryOptionsPanelController controller, File file,
+            RepositoryPasswords passwords, Runnable repositoriesChanged) {
         this.controller = controller;
+        this.file = file;
+        this.passwords = passwords;
+        this.repositoriesChanged = repositoriesChanged;
         initComponents();
 
         repoList.setCellRenderer(new PythonPackageRepoRenderer());
-        file = PythonUtility.REPOS;
-        if (!file.exists()) {
-            try {
-                file.createNewFile();
-                Files.writeString(file.toPath(), "[]");
-            } catch (IOException ex) {
-                Exceptions.printStackTrace(ex);
-            }
+        removeButton.setEnabled(false);
+    }
+
+    interface RepositoryPasswords {
+        char[] read(String login);
+        void save(String login, char[] password);
+    }
+
+    private static void refreshPackageManager() {
+        TopComponent findTopComponent = WindowManager.getDefault().findTopComponent("PythonPackageManagerTopComponent");
+        if (findTopComponent != null && findTopComponent.isOpened()) {
+            PythonPackageManagerTopComponent.refresh();
         }
     }
 
@@ -50,6 +80,7 @@ final class PythonPackageRepositoryPanel extends javax.swing.JPanel {
 
         repoSplitPane = new javax.swing.JSplitPane();
         repoListPanel = new javax.swing.JPanel();
+        repositoriesHelpLabel = new javax.swing.JLabel();
         repoListScrollPane = new javax.swing.JScrollPane();
         repoList = new javax.swing.JList<>();
         repoInfosPanel = new javax.swing.JPanel();
@@ -66,6 +97,9 @@ final class PythonPackageRepositoryPanel extends javax.swing.JPanel {
         updateButton = new javax.swing.JButton();
 
         repoListPanel.setLayout(new java.awt.BorderLayout());
+
+        repositoriesHelpLabel.setText(Bundle.CTL_ExtraPackageIndexes());
+        repoListPanel.add(repositoriesHelpLabel, java.awt.BorderLayout.NORTH);
 
         repoList.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         repoList.addListSelectionListener(new javax.swing.event.ListSelectionListener() {
@@ -206,21 +240,29 @@ final class PythonPackageRepositoryPanel extends javax.swing.JPanel {
     private void removeButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_removeButtonActionPerformed
         DefaultListModel model = (DefaultListModel) repoList.getModel();
         int selectedIndex = repoList.getSelectedIndex();
-        if (selectedIndex != -1) {
+        if (selectedIndex > 0) {
             model.remove(selectedIndex);
         }
 
     }//GEN-LAST:event_removeButtonActionPerformed
 
     private void repoListValueChanged(javax.swing.event.ListSelectionEvent evt) {//GEN-FIRST:event_repoListValueChanged
-        if (repoList.getSelectedIndex() != -1) {
-            updateButton.setEnabled(true);
+        boolean extraRepository = repoList.getSelectedIndex() > 0;
+        updateButton.setEnabled(extraRepository);
+        removeButton.setEnabled(extraRepository);
+        if (extraRepository) {
             Quartet<String, String, String, String> repo = (Quartet) repoList.getSelectedValue();
             nameTextField.setText(repo.getValue0());
             urlTextField.setText(repo.getValue1());
             loginTextField.setText(repo.getValue2());
             passPasswordField.setText(repo.getValue3());
 
+        } else {
+            // PyPI is display only. These fields remain available for adding an extra index.
+            nameTextField.setText("");
+            urlTextField.setText("");
+            loginTextField.setText("");
+            passPasswordField.setText("");
         }
     }//GEN-LAST:event_repoListValueChanged
 
@@ -229,7 +271,7 @@ final class PythonPackageRepositoryPanel extends javax.swing.JPanel {
         int selectedIndex = repoList.getSelectedIndex();
         String name = nameTextField.getText();
         String url = urlTextField.getText();
-        if (selectedIndex != -1 && !name.isEmpty() && !url.isEmpty()) {
+        if (selectedIndex > 0 && !name.isEmpty() && !url.isEmpty()) {
             model.set(selectedIndex, new Quartet<>(name,
                     url, loginTextField.getText(), new String(passPasswordField.getPassword())));
         }
@@ -243,7 +285,7 @@ final class PythonPackageRepositoryPanel extends javax.swing.JPanel {
             // someCheckBox.setSelected(NbPreferences.forModule(PythonPackageRepositoryPanel.class).getBoolean("someFlag", false));
             // or:
             // someTextField.setText(SomeSystemOption.getDefault().getSomeStringProperty());
-            JSONArray jsonArray = new JSONArray(Files.readString(file.toPath()));
+            JSONArray jsonArray = file.exists() ? new JSONArray(Files.readString(file.toPath())) : new JSONArray();
 //            DefaultListModel<Quartet<String, String, String, String>> listModel = new DefaultListModel<>();
             ListDataListener dl = new ListDataListener() {
                 @Override
@@ -263,16 +305,19 @@ final class PythonPackageRepositoryPanel extends javax.swing.JPanel {
 
             };
             DefaultListModel<Quartet<String, String, String, String>> listModel = new DefaultListModel<>();
-            listModel.addListDataListener(dl);
+            listModel.addElement(new Quartet<>(Bundle.CTL_BuiltInPyPI(), "https://pypi.org/simple", "", ""));
             for (int i = 0; i < jsonArray.length(); i++) {
                 JSONObject jsonObject = jsonArray.getJSONObject(i);
                 String login = jsonObject.getString("login");
-                char[] read = Keyring.read(login);
+                char[] read = login.isEmpty() ? null : passwords.read(login);
                 listModel.addElement(new Quartet<>(jsonObject.getString("name"),
                         jsonObject.getString("url"), login,
                         login.isEmpty() ? "" : (read != null ? new String(read) : "")));
             }
+            // Loading, including the built-in row, is not an edit to the saved repositories.
+            listModel.addListDataListener(dl);
             repoList.setModel(listModel);
+            repoList.setSelectedIndex(0);
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
         }
@@ -288,15 +333,15 @@ final class PythonPackageRepositoryPanel extends javax.swing.JPanel {
         if (controller.isChanged()) {
             DefaultListModel<Quartet<String, String, String, String>> model = (DefaultListModel) repoList.getModel();
             int size = model.getSize();
-            JSONArray jsonArray = new JSONArray(size);
+            JSONArray jsonArray = new JSONArray();
             Map<String, String> hashMap = new HashMap<>();
-            for (int i = 0; i < size; i++) {
+            for (int i = 1; i < size; i++) {
                 Quartet<String, String, String, String> elementAt = model.getElementAt(i);
                 hashMap.put("name", elementAt.getValue0());
                 hashMap.put("url", elementAt.getValue1());
                 hashMap.put("login", elementAt.getValue2());
                 //hashMap.put("pass", elementAt.getValue3());
-                Keyring.save(elementAt.getValue2(), elementAt.getValue3().toCharArray(), "Repo pass");
+                passwords.save(elementAt.getValue2(), elementAt.getValue3().toCharArray());
                 jsonArray.put(new JSONObject(hashMap));
 
             }
@@ -305,13 +350,7 @@ final class PythonPackageRepositoryPanel extends javax.swing.JPanel {
             } catch (IOException ex) {
                 Exceptions.printStackTrace(ex);
             }
-            EventQueue.invokeLater(() -> {
-                TopComponent findTopComponent = WindowManager.getDefault().findTopComponent("PythonPackageManagerTopComponent");
-                if (findTopComponent != null && findTopComponent.isOpened()) {
-                    PythonPackageManagerTopComponent.refresh();
-                }
-
-            });
+            EventQueue.invokeLater(repositoriesChanged);
         }
     }
 
@@ -331,6 +370,7 @@ final class PythonPackageRepositoryPanel extends javax.swing.JPanel {
     private javax.swing.JPanel repoInfosPanel;
     private javax.swing.JList<Quartet<String,String,String,String>> repoList;
     private javax.swing.JPanel repoListPanel;
+    private javax.swing.JLabel repositoriesHelpLabel;
     private javax.swing.JScrollPane repoListScrollPane;
     private javax.swing.JSplitPane repoSplitPane;
     private javax.swing.JButton updateButton;
