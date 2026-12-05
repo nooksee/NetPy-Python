@@ -24,13 +24,63 @@ import org.openide.util.RequestProcessor;
 public class PythonProjectProblemProvider implements ProjectProblemsProvider {
 
     private final Project project;
-    public static ProjectProblemsProviderSupport problemsProviderSupport;
+    private final ProjectProblemsProviderSupport problemsProviderSupport;
+    private final ProblemOperations operations;
 
     public PythonProjectProblemProvider(Project project) {
+        this(project, new ProblemOperations() {
+            @Override
+            public boolean serverInstalled() throws IOException {
+                return PythonUtility.isServerVersionLine(PythonUtility.getServerVersion());
+            }
+
+            @Override
+            public String projectPython() throws IOException {
+                return PythonUtility.getProjectPythonExe(project.getProjectDirectory());
+            }
+
+            @Override
+            public boolean testPackagesMissing(String python) throws IOException {
+                return !StringUtils.containsAny(PythonUtility.getPipList(python), PythonUtility.VENV_DEPS);
+            }
+
+            @Override
+            public void installServer(ClassLoader loader) {
+                PythonUtility.installLsp(loader);
+            }
+
+            @Override
+            public void installPackages() {
+                PythonUtility.venvPackageInstaller(project.getProjectDirectory());
+            }
+
+            @Override
+            public void showCustomizer() {
+                project.getLookup().lookup(PythonCustomizerProvider.class).showCustomizer();
+            }
+        });
+    }
+
+    /** Keep each project's checks and repair actions with its own notification support. */
+    PythonProjectProblemProvider(Project project, ProblemOperations operations) {
         assert project != null;
         this.project = project;
         this.problemsProviderSupport = new ProjectProblemsProviderSupport(project);
+        this.operations = operations;
 
+    }
+
+    interface ProblemOperations {
+        boolean serverInstalled() throws IOException;
+        String projectPython() throws IOException;
+        boolean testPackagesMissing(String python) throws IOException;
+        void installServer(ClassLoader loader);
+        void installPackages();
+        void showCustomizer();
+    }
+
+    public void fireProblemsChange() {
+        problemsProviderSupport.fireProblemsChange();
     }
 
     @Override
@@ -67,8 +117,7 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
     })
     private void isLspServerInstalled(Collection<ProjectProblem> currentProblems) {
         try {
-            String serverVersion = PythonUtility.getServerVersion();
-            if (!PythonUtility.isServerVersionLine(serverVersion)) {
+            if (!operations.serverInstalled()) {
                 currentProblems.add(ProjectProblem.createError(Bundle.CTL_Server(),
                         Bundle.CTL_ServerNotInstalled(),
                         new LSPServerProblemResolverImpl(project)));
@@ -80,11 +129,11 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
 
     @NbBundle.Messages({
         "CTL_VenvSelection=Recommended to select the Virtual Environment for this Project",
-        "CTL_Venv=Virtual Environment"
+        "CTL_Venv=Virtual Environment not selected"
     })
     private void selectVenv(Collection<ProjectProblem> currentProblems) {
         try {
-            String projectPythonExe = PythonUtility.getProjectPythonExe(project.getProjectDirectory());
+            String projectPythonExe = operations.projectPython();
             if ((project.getProjectDirectory().getFileObject(".venv") != null
                     || project.getProjectDirectory().getFileObject("venv") != null)
                     && !projectPythonExe.contains(".venv")) {
@@ -96,16 +145,19 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
         }
     }
 
-    @NbBundle.Messages("CTL_VenvMissingDeps=Missing Dependencies")
+    @NbBundle.Messages({
+        "CTL_VenvMissingDeps=Test packages missing",
+        "CTL_VenvTestPackages=Install pytest and build in this virtual environment."
+    })
     private void isVenvDependenciesInstalled(Collection<ProjectProblem> currentProblems) {
         try {
-            String projectPythonExe = PythonUtility.getProjectPythonExe(project.getProjectDirectory());
+            String projectPythonExe = operations.projectPython();
             if (!projectPythonExe.contains(".venv")) {
                 return;
             }
 
-            if (!StringUtils.containsAny(PythonUtility.getPipList(projectPythonExe), PythonUtility.VENV_DEPS)) {
-                currentProblems.add(ProjectProblem.createError(Bundle.CTL_Venv(), Bundle.CTL_VenvMissingDeps(),
+            if (operations.testPackagesMissing(projectPythonExe)) {
+                currentProblems.add(ProjectProblem.createWarning(Bundle.CTL_VenvMissingDeps(), Bundle.CTL_VenvTestPackages(),
                         new VENVProblemResolverImpl(project)));
             }
         } catch (IOException ex) {
@@ -113,7 +165,7 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
         }
     }
 
-    private static class LSPServerProblemResolverImpl implements ProjectProblemResolver {
+    private class LSPServerProblemResolverImpl implements ProjectProblemResolver {
 
         public LSPServerProblemResolverImpl(Project p) {
         }
@@ -122,7 +174,7 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
         public Future<Result> resolve() {
             FutureTask<Result> toRet = new FutureTask<>(() -> {
                 new RequestProcessor().post(() -> {
-                    PythonUtility.installLsp(this.getClass().getClassLoader());
+                    operations.installServer(this.getClass().getClassLoader());
                     problemsProviderSupport.fireProblemsChange();
                 });
                 return Result.create(Status.RESOLVED);
@@ -133,7 +185,7 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
 
     }
 
-    private static class VENVProblemResolverImpl implements ProjectProblemResolver {
+    private class VENVProblemResolverImpl implements ProjectProblemResolver {
 
         Project p;
 
@@ -145,7 +197,7 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
         public Future<Result> resolve() {
             FutureTask<Result> toRet = new FutureTask<>(() -> {
                 new RequestProcessor().post(() -> {
-                    PythonUtility.venvPackageInstaller(p.getProjectDirectory());
+                    operations.installPackages();
                     problemsProviderSupport.fireProblemsChange();
                 });
                 return Result.create(Status.RESOLVED);
@@ -156,7 +208,7 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
 
     }
 
-    private static class VENVSelectionProblemResolverImpl implements ProjectProblemResolver {
+    private class VENVSelectionProblemResolverImpl implements ProjectProblemResolver {
 
         Project p;
 
@@ -168,7 +220,8 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
         public Future<Result> resolve() {
             FutureTask<Result> toRet = new FutureTask<>(() -> {
                 try {
-                    p.getLookup().lookup(PythonCustomizerProvider.class).showCustomizer();
+                    operations.showCustomizer();
+                    problemsProviderSupport.fireProblemsChange();
                 } catch (Exception e) {
                     return Result.create(Status.UNRESOLVED);
                 }

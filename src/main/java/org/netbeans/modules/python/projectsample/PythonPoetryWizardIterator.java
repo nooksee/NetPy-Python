@@ -11,6 +11,7 @@ import java.util.NoSuchElementException;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.event.ChangeListener;
 import org.netbeans.api.extexecution.ExecutionService;
@@ -22,6 +23,8 @@ import org.netbeans.modules.python.PythonOutputLine;
 import org.netbeans.modules.python.PythonUtility;
 import org.netbeans.spi.project.ui.support.ProjectChooser;
 import org.openide.WizardDescriptor;
+import org.openide.DialogDisplayer;
+import org.openide.NotifyDescriptor;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataFolder;
@@ -66,11 +69,14 @@ public class PythonPoetryWizardIterator implements WizardDescriptor./*Progress*/
         File dirF = FileUtil.normalizeFile((File) wiz.getProperty("projdir"));
 
         //poetry new
-        String python = (String) wiz.getProperty("python");
+        final String python = (String) wiz.getProperty("python");
         String name = (String) wiz.getProperty("name");
-        ProcessBuilder pb = new ProcessBuilder();
-        pb.directory(dirF.getParentFile());
-        pb.command(python, "-m", "poetry", "new", name, "--name", name);
+        ProcessBuilder pb = poetryProject(python, PythonUtility.getLspPythonExe(), name, dirF.getParentFile(),
+                message -> DialogDisplayer.getDefault().notify(
+                        new NotifyDescriptor.Message(message, NotifyDescriptor.WARNING_MESSAGE)));
+        if (pb == null) {
+            return resultSet;
+        }
 
         ExecutionService service = ExecutionService.newService(() -> pb.start(),
                 PythonUtility.getExecutorDescriptor(new PythonOutputLine(), () -> {
@@ -118,6 +124,37 @@ public class PythonPoetryWizardIterator implements WizardDescriptor./*Progress*/
 
         resultSet.add(createFromTemplate.getPrimaryFile());
         return resultSet;
+    }
+
+    @Messages({
+        "CTL_PoetryUnavailable=Poetry is not available in the selected Python or the language server. Install Poetry in the selected Python or repair the language server, then try again.",
+        "CTL_PoetryCheckInterrupted=Poetry check interrupted"
+    })
+    static ProcessBuilder poetryProject(String python, String serverPython, String name, File parent,
+            Consumer<String> unavailable) throws IOException {
+        String runner = hasPoetry(python) ? python : hasPoetry(serverPython) ? serverPython : null;
+        if (runner == null) {
+            unavailable.accept(Bundle.CTL_PoetryUnavailable());
+            return null;
+        }
+        return new ProcessBuilder(runner, "-m", "poetry", "new", name, "--name", name).directory(parent);
+    }
+
+    private static boolean hasPoetry(String python) throws IOException {
+        if (python == null || python.isBlank()) {
+            return false;
+        }
+        try {
+            Process process = new ProcessBuilder(python, "-I", "-m", "poetry", "--version")
+                    .redirectErrorStream(true).start();
+            process.getInputStream().transferTo(java.io.OutputStream.nullOutputStream());
+            return process.waitFor() == 0;
+        } catch (IOException ex) {
+            return false;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IOException(Bundle.CTL_PoetryCheckInterrupted(), ex);
+        }
     }
 
     @Override

@@ -76,7 +76,7 @@ public class PythonCustomizerProvider implements CustomizerProvider {
             }
 
             PythonPropertiesNotifier.firePropertiesChange();
-            PythonProjectProblemProvider.problemsProviderSupport.fireProblemsChange();
+            fireProblemsChange(project);
             try {
                 ProjectManager.getDefault().saveProject(project);
             } catch (IOException ex) {
@@ -84,5 +84,12 @@ public class PythonCustomizerProvider implements CustomizerProvider {
             }
         }
 
+    }
+
+    private static void fireProblemsChange(org.netbeans.api.project.Project project) {
+        PythonProjectProblemProvider provider = project.getLookup().lookup(PythonProjectProblemProvider.class);
+        if (provider != null) {
+            provider.fireProblemsChange();
+        }
     }
 }
