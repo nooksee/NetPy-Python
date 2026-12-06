@@ -496,10 +496,20 @@ public class PythonUtility {
         return processExecutor(ArrayUtils.addAll(cmd, LSP_DEPS), Bundle.CTL_InstallDeps());
     }
 
+    @NbBundle.Messages({
+        "CTL_MissingPip=pip is missing for {0}",
+        "CTL_UseProjectVenv=Use the project's .venv."
+    })
     public static void noModuleInstalledHandler(String line) {
         Matcher matcher = PythonUtility.NO_MODULE_PATTERN.matcher(line);
         if (matcher.find()) {
             String pyPackage = matcher.group(2);
+            if ("pip".equals(pyPackage)) {
+                NotificationDisplayer.getDefault().notify(Bundle.CTL_MissingPip(matcher.group(1)),
+                        PythonUtility.getPythonPackageIcon(), Bundle.CTL_UseProjectVenv(), null,
+                        NotificationDisplayer.Priority.NORMAL, NotificationDisplayer.Category.WARNING);
+                return;
+            }
             NotificationDisplayer.getDefault().notify(String.format("%s %s", Bundle.CTL_MissingDeps(), pyPackage),
                     PythonUtility.getPythonPackageIcon(),
                     String.format("Install %s", pyPackage),

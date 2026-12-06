@@ -107,7 +107,10 @@ public class PythonTestNodeFactory extends org.netbeans.modules.gsf.testrunner.u
                                 LineCookie lc = (LineCookie) dobj.getLookup().lookup(LineCookie.class);
                                 if (lc == null) {/* cannot do it */ return;
                                 }
-                                Line l = lc.getLineSet().getOriginal(NumberUtils.toInt(location[1], 0));
+                                Line.Set lines = lc.getLineSet();
+                                if (lines.getLines().isEmpty()) { return; }
+                                int line = Math.max(1, NumberUtils.toInt(location[1], 1)) - 1;
+                                Line l = lines.getOriginal(Math.min(line, lines.getLines().size() - 1));
                                 l.show(Line.ShowOpenType.OPEN, Line.ShowVisibilityType.FOCUS);
                             }
                         }

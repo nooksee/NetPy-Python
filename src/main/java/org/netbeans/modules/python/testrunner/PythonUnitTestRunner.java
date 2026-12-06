@@ -333,14 +333,18 @@ public class PythonUnitTestRunner implements PythonTestRunner {
             }
             Matcher matcher = PATTERN.matcher(line);
             if (matcher.find()) {
-                long time = (long) Float.parseFloat(matcher.group(14) != null ? matcher.group(14) : matcher.group(2)) * 1000;
-                String methodName = matcher.group(15) != null ? matcher.group(15) : (matcher.group(4) != null ? matcher.group(4) : matcher.group(3));
+                boolean secondForm = matcher.group(14) != null;
+                long time = Math.round(Double.parseDouble(secondForm ? matcher.group(14) : matcher.group(2)) * 1000);
+                String methodName = secondForm ? (matcher.group(16) != null ? matcher.group(16) : matcher.group(15))
+                        : (matcher.group(4) != null ? matcher.group(4) : matcher.group(3));
                 String subTest = matcher.group(7);
                 String testCaseName = subTest != null ? matcher.group(5) + " " + subTest : matcher.group(5);
                 testCaseName = (testCaseName == null || testCaseName.isEmpty()
                         || NumberUtils.isDigits(testCaseName)) ? methodName : testCaseName;
-                String message = matcher.group(11) != null ? matcher.group(11) : matcher.group(8);
-                String location = matcher.group(10) != null ? matcher.group(10) : matcher.group(12);
+                String message = secondForm ? (matcher.group(22) != null ? matcher.group(22) : matcher.group(18))
+                        : (matcher.group(11) != null ? matcher.group(11) : matcher.group(8));
+                String location = secondForm ? (matcher.group(21) != null ? matcher.group(21) : matcher.group(23))
+                        : (matcher.group(10) != null ? matcher.group(10) : matcher.group(12));
 
                 if (testFailed) {
                     List<String> list = new ArrayList<>();
@@ -397,8 +401,8 @@ public class PythonUnitTestRunner implements PythonTestRunner {
             }
 
             PythonUtility.noModuleInstalledHandler(line);
-            return Collections.singletonList(
-                    ConvertedLine.forText(line, null));
+            return line.startsWith("%SUITE_") || line.startsWith("%TEST_")
+                    ? Collections.singletonList(ConvertedLine.forText(line, null)) : null;
         };
 
         @Override
