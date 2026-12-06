@@ -8,6 +8,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import org.apache.commons.lang3.StringUtils;
 import org.netbeans.api.project.Project;
+import org.netbeans.api.project.ui.OpenProjects;
 import org.netbeans.modules.python.PythonUtility;
 import org.netbeans.modules.python.projectproperties.PythonCustomizerProvider;
 import org.netbeans.spi.project.ui.ProjectProblemResolver;
@@ -81,6 +82,17 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
 
     public void fireProblemsChange() {
         problemsProviderSupport.fireProblemsChange();
+    }
+
+    /** The server is shared, but each open project keeps its own cached problems. */
+    private void fireServerProblemsChange() {
+        for (Project openProject : OpenProjects.getDefault().getOpenProjects()) {
+            PythonProjectProblemProvider provider = openProject.getLookup().lookup(PythonProjectProblemProvider.class);
+            if (provider != null && provider != this) {
+                provider.fireProblemsChange();
+            }
+        }
+        fireProblemsChange();
     }
 
     @Override
@@ -175,7 +187,7 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
             FutureTask<Result> toRet = new FutureTask<>(() -> {
                 new RequestProcessor().post(() -> {
                     operations.installServer(this.getClass().getClassLoader());
-                    problemsProviderSupport.fireProblemsChange();
+                    fireServerProblemsChange();
                 });
                 return Result.create(Status.RESOLVED);
             });

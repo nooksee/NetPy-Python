@@ -5,8 +5,10 @@ import java.lang.reflect.Method;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.Test;
 import org.netbeans.api.project.Project;
+import org.netbeans.api.project.ui.OpenProjects;
 import org.netbeans.spi.project.ui.support.ProjectProblemsProviderSupport;
 import org.netbeans.spi.project.ui.ProjectProblemsProvider;
 import org.netbeans.modules.python.projectproperties.PythonCustomizerProvider;
@@ -14,6 +16,8 @@ import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.Lookup;
 import org.openide.util.lookup.Lookups;
+import org.openide.util.lookup.AbstractLookup;
+import org.openide.util.lookup.InstanceContent;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -58,18 +62,90 @@ public class PythonProjectProblemProviderTest {
 
     private static final class Operations implements PythonProjectProblemProvider.ProblemOperations {
         volatile boolean installed = true;
+        AtomicBoolean sharedServer;
         volatile boolean missing;
         String python = "/invented/.venv/bin/python";
         int packageInstalls;
         int serverInstalls;
         int customizers;
 
-        @Override public boolean serverInstalled() { return installed; }
+        @Override public boolean serverInstalled() { return sharedServer == null ? installed : sharedServer.get(); }
         @Override public String projectPython() { return python; }
         @Override public boolean testPackagesMissing(String path) { return missing; }
-        @Override public void installServer(ClassLoader loader) { serverInstalls++; installed = true; }
+        @Override public void installServer(ClassLoader loader) {
+            serverInstalls++;
+            installed = true;
+            if (sharedServer != null) { sharedServer.set(true); }
+        }
         @Override public void installPackages() { packageInstalls++; missing = false; }
         @Override public void showCustomizer() { customizers++; python = "/invented/.venv/bin/python"; }
+    }
+
+    private static final class OpenProject implements Project {
+        final FileObject folder = FileUtil.createMemoryFileSystem().getRoot();
+        final InstanceContent content = new InstanceContent();
+        final Lookup lookup = new AbstractLookup(content);
+        @Override public FileObject getProjectDirectory() { return folder; }
+        @Override public Lookup getLookup() { return lookup; }
+    }
+
+    @Test
+    public void sharedServerRepairRefreshesBothOpenProjectsAndKeepsTheirWarnings() throws Exception {
+        // The API fallback is an in-memory list, not the IDE's persisted project service.
+        assertEquals(null, Lookup.getDefault().lookup(
+                Class.forName("org.netbeans.modules.project.uiapi.OpenProjectsTrampoline")));
+        AtomicBoolean server = new AtomicBoolean(false);
+        OpenProject firstProject = new OpenProject();
+        OpenProject secondProject = new OpenProject();
+        secondProject.folder.createFolder(".venv");
+        Operations firstChecks = new Operations();
+        firstChecks.sharedServer = server;
+        firstChecks.missing = true;
+        Operations secondChecks = new Operations();
+        secondChecks.sharedServer = server;
+        secondChecks.python = "/invented/bin/python";
+        var first = new PythonProjectProblemProvider(firstProject, firstChecks);
+        var second = new PythonProjectProblemProvider(secondProject, secondChecks);
+        firstProject.content.add(first);
+        secondProject.content.add(second);
+        OpenProjects open = OpenProjects.getDefault();
+        Project[] projects = {firstProject, secondProject};
+        open.open(projects, false);
+        try {
+            assertEquals(2, first.getProblems().size());
+            assertEquals(2, second.getProblems().size());
+            CountDownLatch repaired = new CountDownLatch(1);
+            first.addPropertyChangeListener(event -> repaired.countDown());
+            first.getProblems().stream().filter(problem -> problem.getDisplayName().equals("LSP Server"))
+                    .findFirst().get().resolve().get(5, TimeUnit.SECONDS);
+            assertTrue(repaired.await(5, TimeUnit.SECONDS));
+            assertEquals(1, firstChecks.serverInstalls);
+            assertEquals(0, secondChecks.serverInstalls);
+            assertEquals(1, first.getProblems().size());
+            assertEquals("Test packages missing", first.getProblems().iterator().next().getDisplayName());
+            assertEquals("second project's cached server problem is cleared", 1, second.getProblems().size());
+            assertEquals("Virtual Environment not selected", second.getProblems().iterator().next().getDisplayName());
+            AtomicInteger firstEvents = new AtomicInteger();
+            AtomicInteger secondEvents = new AtomicInteger();
+            first.addPropertyChangeListener(event -> firstEvents.incrementAndGet());
+            second.addPropertyChangeListener(event -> secondEvents.incrementAndGet());
+            CountDownLatch packagesRepaired = new CountDownLatch(1);
+            first.addPropertyChangeListener(event -> packagesRepaired.countDown());
+            first.getProblems().iterator().next().resolve().get(5, TimeUnit.SECONDS);
+            assertTrue(packagesRepaired.await(5, TimeUnit.SECONDS));
+            assertEquals(1, firstChecks.packageInstalls);
+            assertEquals(0, first.getProblems().size());
+            assertEquals(0, secondEvents.get());
+            assertEquals(1, second.getProblems().size());
+            int firstEventsBeforeSelection = firstEvents.get();
+            second.getProblems().iterator().next().resolve().get(5, TimeUnit.SECONDS);
+            assertEquals(1, secondChecks.customizers);
+            assertEquals(0, second.getProblems().size());
+            assertEquals(1, secondEvents.get());
+            assertEquals(firstEventsBeforeSelection, firstEvents.get());
+        } finally {
+            open.close(projects);
+        }
     }
 
     @Test
