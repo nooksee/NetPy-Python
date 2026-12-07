@@ -52,7 +52,7 @@ import org.openide.windows.TopComponent;
         iconBase = "org/netbeans/modules/python/pip.png",
         persistenceType = TopComponent.PERSISTENCE_ALWAYS
 )
-@TopComponent.Registration(mode = "output", openAtStartup = false)
+@TopComponent.Registration(mode = "output", openAtStartup = false, position = 3003)
 @ActionID(category = "Window", id = "org.netbeans.modules.python.packagemanager.PythonPackageManagerTopComponent")
 @ActionReference(path = "Menu/Window", position = 1250)
 @TopComponent.OpenActionRegistration(

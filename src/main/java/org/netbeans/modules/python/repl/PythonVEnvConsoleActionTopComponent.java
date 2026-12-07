@@ -29,11 +29,11 @@ import org.openide.windows.TopComponent;
         iconBase = "org/netbeans/modules/python/term.png",
         persistenceType = TopComponent.PERSISTENCE_ALWAYS
 )
-@TopComponent.Registration(mode = "output", openAtStartup = false)
+@TopComponent.Registration(mode = "output", openAtStartup = false, position = 3004)
 @ActionID(category = "Window",
         id = "org.netbeans.modules.python.repl.PythonVEnvConsoleActionTopComponent")
 @ActionReference(path = "Menu/Window/Interactive Python Interpreters",
-        position = 333)
+        position = 10)
 //@TopComponent.OpenActionRegistration(
 //        displayName = "#CTL_PythonVEnvConsoleActionAction",
 //        preferredID = "PythonVEnvConsoleActionTopComponent"

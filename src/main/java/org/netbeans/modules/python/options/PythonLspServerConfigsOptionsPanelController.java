@@ -12,7 +12,8 @@ import org.openide.util.Lookup;
         location = "PythonOptions",
         displayName = "#AdvancedOption_DisplayName_LspServerConfigs",
         keywords = "#AdvancedOption_Keywords_LspServerConfigs",
-        keywordsCategory = "Advanced/LspServerConfigs"
+        keywordsCategory = "Advanced/LspServerConfigs",
+        position = 10
 )
 @org.openide.util.NbBundle.Messages({
     "AdvancedOption_DisplayName_LspServerConfigs=Lsp Server",

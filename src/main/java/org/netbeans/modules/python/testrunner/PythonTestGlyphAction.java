@@ -45,7 +45,7 @@ import org.openide.windows.TopComponent;
 //Copy from org/netbeans/modules/gsf/testrunner/ui/annotation/RunDebugTestGutterAction.java
 @ActionID(id = "org.netbeans.modules.python.testrunner.PythonTestGlyphAction", category = "CommonTestRunner")
 @ActionRegistration(displayName = "#NM_RunGutterAction", lazy = false)
-@ActionReference(path = "Editors/GlyphGutterActions", position = 190)
+@ActionReference(path = "Editors/GlyphGutterActions", position = 185)
 @NbBundle.Messages("NM_RunGutterAction=Run")
 public class PythonTestGlyphAction extends AbstractAction {
 

@@ -33,9 +33,9 @@ import org.openide.windows.TopComponent;
         iconBase = "org/netbeans/modules/python/python-2.png",
         persistenceType = TopComponent.PERSISTENCE_ALWAYS
 )
-@TopComponent.Registration(mode = "output", openAtStartup = false)
+@TopComponent.Registration(mode = "output", openAtStartup = false, position = 3002)
 @ActionID(category = "Window", id = "org.netbeans.modules.python.actions.PtPythonTopComponent")
-@ActionReference(path = "Menu/Window/Interactive Python Interpreters", position = 333)
+@ActionReference(path = "Menu/Window/Interactive Python Interpreters", position = 30)
 @TopComponent.OpenActionRegistration(
         displayName = "#CTL_PtPythonAction",
         preferredID = "PtPythonTopComponent"

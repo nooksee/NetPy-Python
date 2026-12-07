@@ -13,7 +13,8 @@ import org.openide.util.Lookup;
         displayName = "#AdvancedOption_DisplayName_PythonPackageRepository",
         keywords = "#AdvancedOption_Keywords_PythonPackageRepository",
         keywordsCategory = "PythonOptions/PythonPackageRepository",
-        id = "PyRepo"
+        id = "PyRepo",
+        position = 20
 )
 @org.openide.util.NbBundle.Messages({
     "AdvancedOption_DisplayName_PythonPackageRepository=Python Package Repository",

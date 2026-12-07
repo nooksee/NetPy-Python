@@ -23,7 +23,7 @@ import org.openide.util.NbPreferences;
  *
  * @author albilu
  */
-@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = CompletionProvider.class)
+@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = CompletionProvider.class, position = 900)
 public class PythonTemplateCompletion implements CompletionProvider {
 
     @Override

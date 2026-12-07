@@ -33,10 +33,10 @@ import org.openide.windows.TopComponent;
         iconBase = "org/netbeans/modules/python/ipython.png",
         persistenceType = TopComponent.PERSISTENCE_ALWAYS
 )
-@TopComponent.Registration(mode = "output", openAtStartup = false)
+@TopComponent.Registration(mode = "output", openAtStartup = false, position = 3001)
 @ActionID(category = "Window", id = "org.netbeans.modules.python.repl.IPythonTopComponent")
 @ActionReference(path = "Menu/Window/Interactive Python Interpreters",
-        position = 333)
+        position = 20)
 @TopComponent.OpenActionRegistration(
         displayName = "#CTL_IPythonAction",
         preferredID = "IPythonTopComponent"

@@ -41,7 +41,8 @@
         categoryName = "#OptionsCategory_Name_PythonOptions",
         iconBase = "org/netbeans/modules/python/python32.png",
         keywords = "#OptionsCategory_Keywords_PythonOptions",
-        keywordsCategory = "PythonOptions"
+        keywordsCategory = "PythonOptions",
+        position = 605
 )
 @NbBundle.Messages(
         value = {

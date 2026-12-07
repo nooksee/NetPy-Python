@@ -26,7 +26,7 @@ import org.openide.util.actions.Presenter;
 @ActionRegistration(displayName = "#CTL_PythonPoetryMenuAction", lazy = false, asynchronous = true) // NOI18N
 
 @ActionReferences({
-    @ActionReference(path = "Projects/org-netbeans-modules-python/Actions", position = 1205),
+    @ActionReference(path = "Projects/org-netbeans-modules-python/Actions", position = 1206),
     @ActionReference(path = "Loaders/folder/any/Actions", position = 201)
 })
 @NbBundle.Messages({"CTL_PythonPoetryMenuAction=Poetry", "CTL_PythonPoetryRunScriptsMenu=Run Scripts"})

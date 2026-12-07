@@ -23,7 +23,8 @@ import org.openide.windows.TopComponent;
 @MIMEResolver.ExtensionRegistration(
         displayName = "#LBL_Python_LOADER",
         mimeType = PythonUtility.PYTHON_MIME_TYPE,
-        extension = {"py", "pyc", "pyd", "pyo", "pyw", "pyz", "pyi"}
+        extension = {"py", "pyc", "pyd", "pyo", "pyw", "pyz", "pyi"},
+        position = 311
 )
 @DataObject.Registration(
         mimeType = PythonUtility.PYTHON_MIME_TYPE,
@@ -81,11 +82,6 @@ import org.openide.windows.TopComponent;
             path = "Loaders/text/x-python/Actions",
             id = @ActionID(category = "System", id = "org.openide.actions.PropertiesAction"),
             position = 1400
-    ),
-    @ActionReference(
-            path = "Loaders/text/x-python/Actions",
-            id = @ActionID(category = "Project", id = "org.netbeans.modules.project.ui.RunSingle"),
-            position = 250
     )
 })
 

@@ -31,7 +31,7 @@ import org.openide.util.Utilities;
 )
 @ActionReferences({
     @ActionReference(path = "Editors/text/x-python/Popup", position = 0),
-    @ActionReference(path = "Loaders/text/x-python/Actions", position = 250)
+    @ActionReference(path = "Loaders/text/x-python/Actions", position = 0)
 })
 @Messages("CTL_RunAction=Run Single Python File")
 public final class PythonRunAction extends AbstractAction implements LookupListener, ContextAwareAction {
