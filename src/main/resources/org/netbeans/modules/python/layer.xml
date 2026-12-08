@@ -317,6 +317,24 @@
         </folder>
     </folder>
     <folder name="OptionsDialog">
+        <folder name="Editor">
+            <folder name="Formatting">
+                <folder name="text"><folder name="x-python">
+                    <file name="PythonFormattingOptionsPanelController.instance">
+                        <attr name="instanceClass" stringvalue="org.netbeans.modules.python.options.PythonFormattingOptionsPanelController"/>
+                        <attr name="instanceOf" stringvalue="org.netbeans.spi.options.OptionsPanelController"/>
+                    </file>
+                </folder></folder>
+            </folder>
+            <folder name="Hints">
+                <folder name="text"><folder name="x-python">
+                    <file name="PythonHintsOptionsPanelController.instance">
+                        <attr name="instanceClass" stringvalue="org.netbeans.modules.python.options.PythonHintsOptionsPanelController"/>
+                        <attr name="instanceOf" stringvalue="org.netbeans.spi.options.OptionsPanelController"/>
+                    </file>
+                </folder></folder>
+            </folder>
+        </folder>
         <folder name="PreviewExamples">
             <folder name="text">
                 <file name="x-python" url="Python.py"/>

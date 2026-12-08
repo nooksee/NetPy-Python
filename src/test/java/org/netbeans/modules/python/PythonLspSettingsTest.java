@@ -76,12 +76,14 @@ public class PythonLspSettingsTest {
         assertFalse(Files.readString(saved).contains("ruff"));
     }
 
-    @Test public void bothSendersUseTheSamePayloadAndTheSaveWritesOnlyInput() throws Exception {
-        String opened = Files.readString(Path.of("src/main/java/org/netbeans/modules/python/project/PythonProjectOpenedHook.java"));
-        String panel = Files.readString(Path.of("src/main/java/org/netbeans/modules/python/options/PythonLspServerConfigsPanel.java"));
-        assertTrue(opened.contains("PythonLspSettings.payload("));
-        assertTrue(panel.contains("PythonLspSettings.payload(jsonSettings)"));
-        assertTrue(panel.contains("Files.writeString(PythonUtility.SETTINGS.toPath(),\n                        jsonSettings)"));
+    @Test public void completionPreferenceNeverReachesTheServerPayload() {
+        for (boolean value : List.of(true, false)) {
+            Map<String, Object> payload = PythonLspSettings.payload("{\"auto_pop_completion\":" + value
+                    + ",\"plugins\":{\"ruff\":{\"enabled\":true}},\"custom\":17}");
+            assertEquals(java.util.Set.of("pylsp"), payload.keySet());
+            assertEquals(Map.of("plugins", Map.of("ruff", Map.of("enabled", true)),
+                    "custom", new java.math.BigDecimal("17")), payload.get("pylsp"));
+        }
     }
 
     @Test public void malformedPluginObjectsAreNotReplacedWithInventedSettings() {

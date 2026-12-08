@@ -1,35 +1,14 @@
 package org.netbeans.modules.python.options;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.common.reflect.TypeToken;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.ToNumberPolicy;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
 import java.awt.event.ActionEvent;
-import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
 import javax.swing.DefaultListModel;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import org.apache.commons.io.IOUtils;
-import org.eclipse.lsp4j.DidChangeConfigurationParams;
-import org.netbeans.modules.lsp.client.LSPBindings;
-import org.netbeans.modules.python.Installer;
 import org.netbeans.modules.python.PythonUtility;
-import org.netbeans.modules.python.PythonLspSettings;
 import org.openide.util.Exceptions;
 import org.openide.util.NbPreferences;
 import org.openide.util.Pair;
@@ -61,6 +40,8 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
     };
 
     private final PythonLspServerConfigsOptionsPanelController controller;
+    private PythonEditorSettings.RawSnapshot snapshot;
+    private boolean loading;
 
     PythonLspServerConfigsPanel(PythonLspServerConfigsOptionsPanelController controller) {
         this.controller = controller;
@@ -70,17 +51,17 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
         DocumentListener dl = new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
-                controller.changed();
+                if (!loading) { controller.changed(); }
             }
 
             @Override
             public void removeUpdate(DocumentEvent e) {
-                controller.changed();
+                if (!loading) { controller.changed(); }
             }
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                controller.changed();
+                if (!loading) { controller.changed(); }
             }
         };
         lspEditorPane.getDocument().addDocumentListener(dl);
@@ -212,7 +193,7 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
     }// </editor-fold>//GEN-END:initComponents
 
     private void lspServerCheckBoxStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_lspServerCheckBoxStateChanged
-        controller.changed();
+        if (!loading) { controller.changed(); }
     }//GEN-LAST:event_lspServerCheckBoxStateChanged
 
     private void lspListMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lspListMouseClicked
@@ -236,88 +217,69 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
     }//GEN-LAST:event_lspListMouseClicked
 
     void load() {
+        loading = true;
+        try {
+            snapshot = PythonEditorSettings.getDefault().readRaw();
+            lspEditorPane.setText(snapshot.text());
+            lspServerCheckBox.setSelected(NbPreferences.root().getBoolean("autoUpdate", false));
+            errroLabel.setText(" ");
+            valid(); // Show validation feedback without hiding damaged raw text.
+        } catch (IOException ex) {
+            snapshot = null;
+            errroLabel.setText(ex.getMessage());
+        } finally {
+            loading = false;
+        }
+        // Package discovery must never replace staged editor text when it completes.
         RP.post(() -> {
-            if (errors != null && !errors.isEmpty()) {
-                return;
-            }
             try {
-                lspServerCheckBox.setSelected(NbPreferences.root().getBoolean("autoUpdate", false));
-                lspServerLabel.setText(String.format("%s%s", "Current Version: ", PythonUtility.getServerVersion()));
-                lspPythonVersionLabel.setText(String.format("%s%s", "Python Version: ", PythonUtility.getVersion(PythonUtility.getLspPythonExe())));
+                String server = PythonUtility.getServerVersion();
+                String python = PythonUtility.getVersion(PythonUtility.getLspPythonExe());
                 String pipListOutput = PythonUtility.getPipList(PythonUtility.getLspPythonExe());
-
                 DefaultListModel<Pair<String, Boolean>> model = new DefaultListModel<>();
-
                 for (String pipPackage : PACKAGES) {
-                    if (pipListOutput.contains(pipPackage)) {
-                        model.addElement(Pair.of(pipPackage, true));
-
-                    } else {
-                        model.addElement(Pair.of(pipPackage, false));
-
-                    }
-
+                    model.addElement(Pair.of(pipPackage, pipListOutput.contains(pipPackage)));
                 }
-                lspList.setModel(model);
-
-                lspEditorPane.setText(Files.readString(PythonUtility.SETTINGS.toPath()));
+                SwingUtilities.invokeLater(() -> {
+                    lspServerLabel.setText(String.format("%s%s", "Current Version: ", server));
+                    lspPythonVersionLabel.setText(String.format("%s%s", "Python Version: ", python));
+                    lspList.setModel(model);
+                });
             } catch (IOException ex) {
                 Exceptions.printStackTrace(ex);
             }
-
         });
-
     }
 
-    static final File settingsSchema = PythonUtility.SETTINGS_SCHEMA;
-    static final JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7);
-    static Set<ValidationMessage> errors;
-
-    void store() {
-        if (controller.isChanged()) {
-            errroLabel.setText("");
-            try {
-                String jsonSettings = lspEditorPane.getText();
-                NbPreferences.root().putBoolean("autoUpdate", lspServerCheckBox.isSelected());
-
-                if (!settingsSchema.exists()) {
-                    Files.writeString(settingsSchema.toPath(),
-                            IOUtils.resourceToString("org/netbeans/modules/python/schema.json",
-                                    StandardCharsets.UTF_8, Installer.class.getClassLoader())
-                    );
-                }
-                JsonSchema jsonSchema = factory.getSchema(Files.readString(settingsSchema.toPath()));
-                JsonNode jsonNode = new ObjectMapper().readTree(jsonSettings);
-                errors = jsonSchema.validate(jsonNode);
-                if (!errors.isEmpty()) {
-                    errroLabel.setText(errors.iterator().next().getMessage());
-                    return;
-                }
-
-                Files.writeString(PythonUtility.SETTINGS.toPath(),
-                        jsonSettings);
-                Gson create = new GsonBuilder().setObjectToNumberStrategy(ToNumberPolicy.BIG_DECIMAL).create();
-                Map<String, Object> settings = create
-                        .fromJson(jsonSettings,
-                                new TypeToken<HashMap<String, Object>>() {
-                                }.getType());
-                if (settings != null) {
-                    Map<String, Object> paramsObject = PythonLspSettings.payload(jsonSettings);
-                    NbPreferences.root().putBoolean("auto_pop_completion",
-                            (boolean) settings.getOrDefault("auto_pop_completion", true));
-                    DidChangeConfigurationParams params = new DidChangeConfigurationParams(paramsObject);
-                    LSPBindings.getAllBindings().forEach(server -> {
-                        server.getWorkspaceService().didChangeConfiguration(params);
-                    });
-                }
-            } catch (IOException ex) {
-                Exceptions.printStackTrace(ex);
+    boolean store() {
+        if (!controller.isChanged()) { return true; }
+        if (snapshot == null) { return false; }
+        try {
+            String edited = lspEditorPane.getText();
+            if (!edited.equals(snapshot.text())) {
+                snapshot = PythonEditorSettings.getDefault().applyRaw(snapshot, edited);
+                loading = true;
+                try { lspEditorPane.setText(snapshot.text()); } finally { loading = false; }
             }
+            NbPreferences.root().putBoolean("autoUpdate", lspServerCheckBox.isSelected());
+            errroLabel.setText(" ");
+            return true;
+        } catch (IOException ex) {
+            errroLabel.setText(ex.getMessage());
+            return false;
         }
     }
 
     boolean valid() {
-        return true;
+        if (snapshot == null) { return false; }
+        try {
+            PythonEditorSettings.parse(lspEditorPane.getText());
+            errroLabel.setText(" ");
+            return true;
+        } catch (IOException ex) {
+            errroLabel.setText(ex.getMessage());
+            return false;
+        }
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

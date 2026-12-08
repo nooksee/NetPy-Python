@@ -28,21 +28,22 @@ public final class PythonLspServerConfigsOptionsPanelController
 
     @Override
     public void update() {
-        getPanel().load();
-        changed = false;
+        if (!changed) { getPanel().load(); }
     }
 
     @Override
     public void applyChanges() {
         SwingUtilities.invokeLater(() -> {
-            getPanel().store();
-            changed = false;
+            if (getPanel().store()) {
+                changed = false;
+                pcs.firePropertyChange(PROP_CHANGED, true, false);
+            }
         });
     }
 
     @Override
     public void cancel() {
-        // need not do anything special, if no changes have been persisted yet
+        changed = false; // The next update reloads; no staged text was persisted.
     }
 
     @Override
