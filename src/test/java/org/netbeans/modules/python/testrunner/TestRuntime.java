@@ -24,7 +24,9 @@ import org.openide.util.lookup.ProxyLookup;
 /** Synthetic services selected before the test JVM initializes the plugin. */
 public class TestRuntime {
     static final Memory ROOT = new Memory(null, "");
+    static final FixtureIOProvider IO = new FixtureIOProvider();
     static final Notices NOTICES = new Notices();
+    static final Results RESULTS = new Results();
     static final Map<FileObject, LineCookie> COOKIES = new java.util.concurrent.ConcurrentHashMap<>();
     static FileObject openedFile;
     static int openedLine;
@@ -34,10 +36,20 @@ public class TestRuntime {
             super(Lookups.fixed(new NbPreferences.Provider() {
                 @Override public Preferences preferencesRoot() { return ROOT; }
                 @Override public Preferences preferencesForModule(Class type) { return ROOT.node(type.getName().replace('.', '/')); }
-            }, NOTICES, new FixturePool(), (FileOpenHandler) (file, line) -> {
+            }, NOTICES, RESULTS, IO, new FixturePool(), (FileOpenHandler) (file, line) -> {
                 openedFile = file;
                 openedLine = line;
             }), Lookups.metaInfServices(TestRuntime.class.getClassLoader()));
+        }
+    }
+
+    /** Keep execution input separate from the test JVM command channel. */
+    static class FixtureIOProvider extends org.openide.windows.IOProvider {
+        @Override public org.openide.windows.InputOutput getIO(String name, boolean newIO) {
+            return org.openide.windows.InputOutput.NULL;
+        }
+        @Override public org.openide.windows.OutputWriter getStdOut() {
+            return org.openide.windows.InputOutput.NULL.getOut();
         }
     }
 
@@ -58,6 +70,20 @@ public class TestRuntime {
     public static class ForbiddenRoots implements PreferencesFactory {
         @Override public Preferences userRoot() { throw new AssertionError("Preferences.userRoot forbidden"); }
         @Override public Preferences systemRoot() { throw new AssertionError("Preferences.systemRoot forbidden"); }
+    }
+
+    static class Results implements org.netbeans.modules.gsf.testrunner.ui.api.TestResultDisplayHandler.Spi<Object> {
+        int outputs;
+        int suites;
+        int reports;
+        @Override public Object create(org.netbeans.modules.gsf.testrunner.api.TestSession session) { return new Object(); }
+        @Override public void displayOutput(Object token, String text, boolean error) { outputs++; }
+        @Override public void displaySuiteRunning(Object token, String name) { suites++; }
+        @Override public void displaySuiteRunning(Object token, org.netbeans.modules.gsf.testrunner.api.TestSuite suite) { suites++; }
+        @Override public void displayReport(Object token, org.netbeans.modules.gsf.testrunner.api.Report report) { reports++; }
+        @Override public void displayMessage(Object token, String text) { }
+        @Override public void displayMessageSessionFinished(Object token, String text) { }
+        @Override public int getTotalTests(Object token) { return 0; }
     }
 
     static class Memory extends AbstractPreferences {

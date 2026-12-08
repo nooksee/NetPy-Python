@@ -308,31 +308,39 @@ public class PythonUnitTestRunner implements PythonTestRunner {
         TestSuite testSuite;
         static Pattern PATTERN = Pattern.compile("\\%\\s+(time=([0-9.]+))\\s+(testname=([^\\s]+)|subtest=[^\\s]+|[^\\s]+)\\s+\\(([^\\)]+)\\)\\s+(message=|reason=|\\(([^\\)]+)\\))?((test_path=(.*))|(.*)test_path=(.*))|\\%\\s+(time=([0-9.]+))\\s+(testname=([^\\s]+)|subtest=[^\\s]+|[^\\s]+)\\s+(message=|reason=|\\(([^\\)]+)\\))?((test_path=(.*))|(.*)test_path=(.*))");
 
+        static final String IDENTIFIER = "[\\p{L}\\p{Nl}_][\\p{L}\\p{Nl}\\p{N}\\p{M}_]*";
+        static final String NAME = IDENTIFIER + "(?:\\." + IDENTIFIER + ")*";
+        static final Pattern SUITE_START = Pattern.compile("%SUITE_STARTING% (?:" + NAME + "(?:," + NAME + ")*)?");
+        static final Pattern TEST_START = Pattern.compile("%TEST_STARTED% " + NAME + " \\((?:" + NAME + "|[0-9]+)\\)");
+
         public PythonTestOutputLine(Manager manager, TestSession testSession) {
             this.testSession = testSession;
             this.manager = manager;
         }
 
         LineConvertor LINE_CONVERTOR = (String line) -> {
-            boolean suiteStarted = StringUtils.startsWith(line, "%SUITE_STARTING%");
+            boolean suiteStarted = SUITE_START.matcher(line).matches();
 //                    boolean testStarted = StringUtils.startsWith(line, "%TEST_STARTED%");
-            boolean testFailed = StringUtils.startsWith(line, "%TEST_FAILED%");
-            boolean testSkipped = StringUtils.startsWith(line, "%TEST_SKIPPED%");
-            boolean testError = StringUtils.startsWith(line, "%TEST_ERROR%");
+            boolean testFailed = StringUtils.startsWith(line, "%TEST_FAILED% ");
+            boolean testSkipped = StringUtils.startsWith(line, "%TEST_SKIPPED% ");
+            boolean testError = StringUtils.startsWith(line, "%TEST_ERROR% ");
 //                    boolean suiteFailures = StringUtils.startsWith(line, "%SUITE_FAILURES%");
 //                    boolean suiteErrors = StringUtils.startsWith(line, "%SUITE_ERRORS%");
 //                    boolean suiteSuccess = StringUtils.startsWith(line, "%SUITE_SUCCESS%");
-            boolean testFinished = StringUtils.startsWith(line, "%TEST_FINISHED%");
-            boolean suiteFinished = StringUtils.startsWith(line, "%SUITE_FINISHED%");
+            boolean testFinished = StringUtils.startsWith(line, "%TEST_FINISHED% ");
+            boolean suiteFinished = line.matches("%SUITE_FINISHED% time=[0-9]+(?:\\.[0-9]+)?");
+            boolean control = TEST_START.matcher(line).matches()
+                    || line.matches("%SUITE_(FAILURES|ERRORS)% [0-9]+|%SUITE_SUCCESS%");
 
             if (suiteStarted) {
-                testSuite = new TestSuite(line.split(" ")[1]);
+                testSuite = new TestSuite(line.substring("%SUITE_STARTING% ".length()));
                 testSession.addSuite(testSuite);
 //                        manager.testStarted(testSession);
                 manager.displaySuiteRunning(testSession, testSuite);
             }
             Matcher matcher = PATTERN.matcher(line);
-            if (matcher.find()) {
+            boolean result = (testFailed || testSkipped || testError || testFinished) && matcher.find();
+            if (result) {
                 boolean secondForm = matcher.group(14) != null;
                 long time = Math.round(Double.parseDouble(secondForm ? matcher.group(14) : matcher.group(2)) * 1000);
                 String methodName = secondForm ? (matcher.group(16) != null ? matcher.group(16) : matcher.group(15))
@@ -401,7 +409,7 @@ public class PythonUnitTestRunner implements PythonTestRunner {
             }
 
             PythonUtility.noModuleInstalledHandler(line);
-            return line.startsWith("%SUITE_") || line.startsWith("%TEST_")
+            return suiteStarted || suiteFinished || control || result
                     ? Collections.singletonList(ConvertedLine.forText(line, null)) : null;
         };
 

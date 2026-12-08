@@ -87,7 +87,7 @@ public class PythonUtility {
 
     public static final Pattern HOME_PAGE = Pattern.compile(".*Home-page:\\s+(.*)");
     public static final Pattern PAC_VERSIONS = Pattern.compile(".*Available versions:\\s+(.*)");
-    public static final Pattern NO_MODULE_PATTERN = Pattern.compile("(.*):\\s+No module named\\s([a-z-]+)");
+    public static final Pattern NO_MODULE_PATTERN = Pattern.compile("(.*):\\s+No module named\\s([\\w.-]+)(?=\\s|$)", Pattern.UNICODE_CHARACTER_CLASS);
     public static final Pattern POETRY_PYTHON_PATH = Pattern.compile("(.*)\\s+\\(Activated\\)");
     static final Pattern PYTHON_STACKTRACE_PATTERN = Pattern.compile("^  File \"(.+\\.py)\", line (\\d+).*");
 
