@@ -4,7 +4,7 @@ import java.awt.EventQueue;
 import java.io.IOException;
 import java.util.Collection;
 import javax.swing.JLabel;
-import org.netbeans.api.options.OptionsDisplayer;
+import org.netbeans.modules.python.options.PythonPlatformDialog;
 import org.netbeans.api.project.FileOwnerQuery;
 import org.netbeans.api.project.Project;
 import org.netbeans.modules.python.PythonUtility;
@@ -90,7 +90,7 @@ public final class PythonStatusBarPanel extends javax.swing.JPanel {
     }// </editor-fold>//GEN-END:initComponents
 
     private void statusLabelMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_statusLabelMouseClicked
-        OptionsDisplayer.getDefault().open("PythonOptions/PyPlatform");
+        PythonPlatformDialog.showDialog();
     }//GEN-LAST:event_statusLabelMouseClicked
 
     LookupListener lookupListener = new LookupListener() {

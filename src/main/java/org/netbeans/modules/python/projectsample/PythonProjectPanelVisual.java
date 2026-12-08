@@ -7,7 +7,7 @@ import javax.swing.JPanel;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.Document;
-import org.netbeans.api.options.OptionsDisplayer;
+import org.netbeans.modules.python.options.PythonPlatformDialog;
 import org.netbeans.modules.python.PythonUtility;
 import org.netbeans.modules.python.projectproperties.PythonPlatformCellRenderer;
 import org.netbeans.spi.project.ui.support.ProjectChooser;
@@ -23,10 +23,12 @@ public class PythonProjectPanelVisual extends JPanel implements DocumentListener
     private static final long serialVersionUID = 1L;
 
     private final PythonProjectWizardPanel panel;
+    private final javax.swing.JTextField interpreterField;
     RequestProcessor RP = new RequestProcessor(this.getClass().getName(), 1);
 
     public PythonProjectPanelVisual(PythonProjectWizardPanel panel) {
         initComponents();
+        interpreterField = pythonTextField;
         this.panel = panel;
         // Register listener on the textFields to make the automatic updates
         projectNameTextField.getDocument().addDocumentListener(this);
@@ -188,7 +190,8 @@ public class PythonProjectPanelVisual extends JPanel implements DocumentListener
     }//GEN-LAST:event_venvComboBoxActionPerformed
 
     private void pythonButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_pythonButtonActionPerformed
-        OptionsDisplayer.getDefault().open("PythonOptions/PyPlatform");
+        PythonPlatformDialog.showDialog();
+        refreshPlatform();
 
     }//GEN-LAST:event_pythonButtonActionPerformed
 
@@ -266,7 +269,7 @@ public class PythonProjectPanelVisual extends JPanel implements DocumentListener
         d.putProperty("projdir", new File(folder));
         d.putProperty("name", name);
         d.putProperty("virtualmanager", venvComboBox.getSelectedItem().toString().trim());
-        d.putProperty("python", pythonTextField.getText().trim());
+        d.putProperty("python", interpreterField.getText().trim());
     }
 
     void read(WizardDescriptor settings) {
@@ -339,13 +342,20 @@ public class PythonProjectPanelVisual extends JPanel implements DocumentListener
             //}
             RP.post(() -> {
                 try {
-                    pythonTextField.setText(PythonUtility.getPlatformPythonExe());
+                    String python = PythonUtility.getPlatformPythonExe();
+                    javax.swing.SwingUtilities.invokeLater(() -> { interpreterField.setText(python); panel.fireChangeEvent(); });
                 } catch (IOException ex) {
                     Exceptions.printStackTrace(ex);
                 }
             });
         }
         panel.fireChangeEvent(); // Notify that the panel changed
+    }
+
+    private void refreshPlatform() {
+        try { interpreterField.setText(PythonUtility.getPlatformPythonExe()); }
+        catch (IOException ex) { Exceptions.printStackTrace(ex); }
+        panel.fireChangeEvent();
     }
 
 }

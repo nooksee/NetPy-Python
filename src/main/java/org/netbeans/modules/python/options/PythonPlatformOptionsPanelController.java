@@ -8,14 +8,6 @@ import org.netbeans.spi.options.OptionsPanelController;
 import org.openide.util.HelpCtx;
 import org.openide.util.Lookup;
 
-@OptionsPanelController.SubRegistration(
-        location = "PythonOptions",
-        displayName = "#AdvancedOption_DisplayName_PythonPlatform",
-        keywords = "#AdvancedOption_Keywords_PythonPlatform",
-        keywordsCategory = "PythonOptions/PythonPlatform",
-        id = "PyPlatform",
-        position = 1
-)
 @org.openide.util.NbBundle.Messages({
     "AdvancedOption_DisplayName_PythonPlatform=Python Platform",
     "AdvancedOption_Keywords_PythonPlatform=PythonPlatform"
@@ -87,6 +79,11 @@ public final class PythonPlatformOptionsPanelController extends OptionsPanelCont
             changed = true;
             pcs.firePropertyChange(OptionsPanelController.PROP_CHANGED, false, true);
         }
+        pcs.firePropertyChange(OptionsPanelController.PROP_VALID, null, null);
+    }
+
+    void loaded() {
+        changed = false;
         pcs.firePropertyChange(OptionsPanelController.PROP_VALID, null, null);
     }
 

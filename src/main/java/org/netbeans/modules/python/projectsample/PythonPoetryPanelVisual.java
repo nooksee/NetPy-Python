@@ -7,7 +7,7 @@ import javax.swing.JPanel;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.Document;
-import org.netbeans.api.options.OptionsDisplayer;
+import org.netbeans.modules.python.options.PythonPlatformDialog;
 import org.netbeans.modules.python.PythonUtility;
 import org.netbeans.spi.project.ui.support.ProjectChooser;
 import org.openide.WizardDescriptor;
@@ -20,9 +20,11 @@ public class PythonPoetryPanelVisual extends JPanel implements DocumentListener 
     public static final String PROP_PROJECT_NAME = "projectName";
 
     private PythonPoetryWizardPanel panel;
+    private final javax.swing.JTextField interpreterField;
 
     public PythonPoetryPanelVisual(PythonPoetryWizardPanel panel) {
         initComponents();
+        interpreterField = pythonTextField;
         this.panel = panel;
         // Register listener on the textFields to make the automatic updates
         projectNameTextField.getDocument().addDocumentListener(this);
@@ -156,7 +158,8 @@ public class PythonPoetryPanelVisual extends JPanel implements DocumentListener 
     }//GEN-LAST:event_browseButtonActionPerformed
 
     private void pythonButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_pythonButtonActionPerformed
-        OptionsDisplayer.getDefault().open("PythonOptions/PyPlatform");
+        PythonPlatformDialog.showDialog();
+        refreshPlatform();
     }//GEN-LAST:event_pythonButtonActionPerformed
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
@@ -228,7 +231,7 @@ public class PythonPoetryPanelVisual extends JPanel implements DocumentListener 
 
         d.putProperty("projdir", new File(folder));
         d.putProperty("name", name);
-        d.putProperty("python", pythonTextField.getText().trim());
+        d.putProperty("python", interpreterField.getText().trim());
     }
 
     void read(WizardDescriptor settings) {
@@ -291,13 +294,19 @@ public class PythonPoetryPanelVisual extends JPanel implements DocumentListener 
             createdFolderTextField.setText(projectFolder + File.separatorChar + projectName);
             //}
             try {
-                pythonTextField.setText(PythonUtility.getPlatformPythonExe());
+                interpreterField.setText(PythonUtility.getPlatformPythonExe());
             } catch (IOException ex) {
                 Exceptions.printStackTrace(ex);
             }
 
         }
         panel.fireChangeEvent(); // Notify that the panel changed
+    }
+
+    private void refreshPlatform() {
+        try { interpreterField.setText(PythonUtility.getPlatformPythonExe()); }
+        catch (IOException ex) { Exceptions.printStackTrace(ex); }
+        panel.fireChangeEvent();
     }
 
 }

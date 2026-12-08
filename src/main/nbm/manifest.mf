@@ -101,7 +101,7 @@ OpenIDE-Module-Long-Description: <html><h1 id="netbeanspython">netbeansPython</h
           >LSP Configurations</a
         >
         available in Netbeans via: <br />
-        <code>Tools -&gt; Python Platforms -&gt; Lsp Server</code>
+        <code>Tools -&gt; Options -&gt; Python -&gt; Lsp Server</code>
         <br />
         <img
           src="https://raw.githubusercontent.com/albilu/netbeansPython/master/_resources//f4ecdf1c9e7648113e8dd265b277366a.png"

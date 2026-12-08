@@ -1,11 +1,13 @@
 package org.netbeans.modules.python.options;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.DefaultListModel;
 import javax.swing.JFileChooser;
+import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.event.TableModelEvent;
@@ -13,17 +15,18 @@ import javax.swing.table.DefaultTableModel;
 import org.javatuples.Quartet;
 import org.json.JSONObject;
 import org.netbeans.modules.python.PythonUtility;
-import org.netbeans.modules.python.projectsample.PythonPoetryPanelVisual;
-import org.netbeans.modules.python.projectsample.PythonProjectPanelVisual;
 import org.openide.util.Exceptions;
 import org.openide.util.NbPreferences;
 import org.openide.util.RequestProcessor;
+import org.openide.util.NbBundle;
 
 final class PythonPlatformPanel extends javax.swing.JPanel {
 
     private static final long serialVersionUID = 1L;
 
     private final PythonPlatformOptionsPanelController controller;
+    private boolean loaded;
+    private String loadError;
 
     RequestProcessor RP = new RequestProcessor(this.getClass().getName(), 1);
 
@@ -388,14 +391,13 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
         fc.setFileHidingEnabled(false);
         fc.setFileSelectionMode(JFileChooser.FILES_ONLY);
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            PythonPlatformManager.insert(fc.getSelectedFile().getAbsolutePath());
-            reloadDetection();
-            controller.changed();
+            addPlatform(fc.getSelectedFile().getAbsolutePath());
         }
 
     }//GEN-LAST:event_newPlatformActionPerformed
 
     private void removePlatformActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_removePlatformActionPerformed
+        if (!valid()) { return; }
         int selectedIndex = platformList.getSelectedIndex();
         if (selectedIndex != -1) {
             Quartet<String, String, String, Boolean> py = (Quartet) platformList.getSelectedValue();
@@ -408,6 +410,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
     }//GEN-LAST:event_removePlatformActionPerformed
 
     private void autoDetectPlatformActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_autoDetectPlatformActionPerformed
+        if (!valid()) { return; }
         PythonPlatformManager.refresh();
         reloadDetection();
     }//GEN-LAST:event_autoDetectPlatformActionPerformed
@@ -415,8 +418,11 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
     int defaultIndex = 0;
 
     private void reloadDetection() {
+        String selected = platformList.getSelectedValue() == null ? null
+                : ((Quartet<String, String, String, Boolean>) platformList.getSelectedValue()).getValue1();
         List<Quartet<String, String, String, Boolean>> pythonExes = PythonPlatformManager.getPythonExes();
-        if (!pythonExes.isEmpty()) {
+        defaultIndex = 0;
+        {
             DefaultListModel<Quartet<String, String, String, Boolean>> listModel = new DefaultListModel<>();
             for (Quartet<String, String, String, Boolean> pythonExe : pythonExes) {
                 listModel.addElement(Quartet.with(
@@ -430,11 +436,20 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
                 }
             }
             platformList.setModel(listModel);
+            if (!listModel.isEmpty()) {
+                int index = defaultIndex;
+                for (int i = 0; i < listModel.size(); i++) {
+                    if (listModel.get(i).getValue1().equals(selected)) { index = i; break; }
+                }
+                platformList.setSelectedIndex(index);
+            }
+            else { platformName.setText(""); command.setText(""); }
             controller.changed();
         }
     }
 
     private void makePlatformDefaultActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_makePlatformDefaultActionPerformed
+        if (!valid()) { return; }
         if (platformList.getSelectedIndex() != -1) {
             Quartet<String, String, String, Boolean> py = (Quartet) platformList.getSelectedValue();
             PythonPlatformManager.setSelected(py.getValue1(), "true");
@@ -460,51 +475,56 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
     }//GEN-LAST:event_sysCheckBoxActionPerformed
 
     private void platformNameFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_platformNameFocusLost
-        if (!controller.isChanged()) {
+        if (!controller.isChanged() || !valid()) {
             return;
         }
 
         if (platformList.getSelectedIndex() != -1) {
             Quartet<String, String, String, Boolean> py = (Quartet) platformList.getSelectedValue();
-            PythonPlatformManager.setName(py.getValue1(), platformName.getText());
+            PythonPlatformManager.setName(py.getValue1(), platformName.getText().trim());
             reloadDetection();
         }
     }//GEN-LAST:event_platformNameFocusLost
 
     void load() {
+        loaded = false;
+        loadError = null;
+        setEditingEnabled(this, false);
         RP.post(() -> {
-            PythonPlatformManager.refresh();
-            reloadDetection();
-
-            DefaultTableModel model1 = (DefaultTableModel) sysEnvsTable.getModel();
-            model1.setRowCount(0);
-            DefaultTableModel model2 = (DefaultTableModel) userEnvsTable.getModel();
-            model2.setRowCount(0);
-
-            Map<String, String> envs = PythonUtility.getEnvs();
-            envs.forEach((key, value) -> {
-                ((DefaultTableModel) sysEnvsTable.getModel()).addRow(new Object[]{key, value});
-            });
-
             try {
-                PythonUtility.getUserEnvs().forEach((key, value) -> {
-                    ((DefaultTableModel) userEnvsTable.getModel()).addRow(new Object[]{key, value});
+                // Refuse an unreadable store instead of loading an apparent empty list.
+                new org.json.JSONArray(Files.readString(PythonUtility.PLATFORMS.toPath()));
+                Map userEnvs = PythonUtility.getUserEnvs();
+                PythonPlatformManager.refresh();
+                Map<String, String> envs = PythonUtility.getEnvs();
+                SwingUtilities.invokeLater(() -> {
+                    reloadDetection();
+                    ((DefaultTableModel) sysEnvsTable.getModel()).setRowCount(0);
+                    ((DefaultTableModel) userEnvsTable.getModel()).setRowCount(0);
+                    envs.forEach((key, value) -> ((DefaultTableModel) sysEnvsTable.getModel()).addRow(new Object[]{key, value}));
+                    userEnvs.forEach((key, value) -> ((DefaultTableModel) userEnvsTable.getModel()).addRow(new Object[]{key, value}));
+                    sysCheckBox.setSelected(NbPreferences.root().getBoolean("sysEnv", true));
+                    loaded = true;
+                    setEditingEnabled(this, true);
+                    controller.loaded();
                 });
-            } catch (IOException ex) {
-                Exceptions.printStackTrace(ex);
-            }
-
-            try {
-                if (!PythonPlatformManager.getDefault().isEmpty()) {
-                    platformList.setSelectedIndex(defaultIndex);
-                }
-            } catch (IOException ex) {
-                Exceptions.printStackTrace(ex);
+            } catch (IOException | RuntimeException ex) {
+                SwingUtilities.invokeLater(() -> {
+                    loadError = ex.toString();
+                    controller.changed();
+                });
             }
         });
     }
 
     void store() {
+        if (!valid()) { throw new IllegalStateException(validationMessage()); }
+        if (userEnvsTable.isEditing()) { userEnvsTable.getCellEditor().stopCellEditing(); }
+        if (platformList.getSelectedIndex() != -1) {
+            Quartet<String, String, String, Boolean> py = (Quartet) platformList.getSelectedValue();
+            String name = platformName.getText().trim();
+            if (!py.getValue0().equals(name)) { PythonPlatformManager.setName(py.getValue1(), name); }
+        }
         if (controller.isChanged()) {
             NbPreferences.root().putBoolean("sysEnv", sysCheckBox.isSelected());
             HashMap<String, String> hashMap = new HashMap<>();
@@ -517,26 +537,62 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
             PythonUtility.insertUserEnvs(new JSONObject(hashMap).toString());
 
         }
-        if (PythonProjectPanelVisual.pythonTextField != null) {
-            try {
-                PythonProjectPanelVisual.pythonTextField.setText(PythonUtility.getPlatformPythonExe());
-            } catch (IOException ex) {
-                Exceptions.printStackTrace(ex);
-            }
-
-        }
-        if (PythonPoetryPanelVisual.pythonTextField != null) {
-            try {
-                PythonPoetryPanelVisual.pythonTextField.setText(PythonUtility.getPlatformPythonExe());
-            } catch (IOException ex) {
-                Exceptions.printStackTrace(ex);
-            }
-
-        }
+        controller.loaded();
     }
 
     boolean valid() {
-        return true;
+        if (userEnvsTable.isEditing() && !userEnvsTable.getCellEditor().stopCellEditing()) { return false; }
+        return validationMessage() == null;
+    }
+
+    boolean isLoaded() { return loaded; }
+
+    boolean hasLoadFailed() { return loadError != null; }
+
+    @NbBundle.Messages({
+        "CTL_PlatformLoading=Python platforms are still loading.",
+        "CTL_PlatformLoadError=Cannot load Python platforms: {0}",
+        "CTL_PlatformNameRequired=Enter a Python platform name.",
+        "CTL_PlatformEnvInvalid=Enter a unique, non-empty environment variable name and a value.",
+        "CTL_PlatformInvalid=Select an executable Python interpreter."
+    })
+    String validationMessage() {
+        if (loadError != null) { return Bundle.CTL_PlatformLoadError(loadError); }
+        if (!loaded) { return Bundle.CTL_PlatformLoading(); }
+        if (platformList.getSelectedIndex() != -1 && platformName.getText().trim().isEmpty()) {
+            return Bundle.CTL_PlatformNameRequired();
+        }
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (int i = 0; i < userEnvsTable.getRowCount(); i++) {
+            Object key = userEnvsTable.getValueAt(i, 0);
+            Object value = userEnvsTable.getValueAt(i, 1);
+            if (key == null || key.toString().trim().isEmpty() || value == null || !names.add(key.toString().trim())) {
+                return Bundle.CTL_PlatformEnvInvalid();
+            }
+        }
+        return null;
+    }
+
+    void addPlatform(String path) {
+        if (!valid()) { return; }
+        try {
+            if (PythonUtility.getVersion(path).isBlank()) {
+                org.openide.DialogDisplayer.getDefault().notify(new org.openide.NotifyDescriptor.Message(Bundle.CTL_PlatformInvalid()));
+                return;
+            }
+            PythonPlatformManager.insert(path);
+            reloadDetection();
+            controller.changed();
+        } catch (IOException ex) {
+            org.openide.DialogDisplayer.getDefault().notify(new org.openide.NotifyDescriptor.Message(Bundle.CTL_PlatformInvalid()));
+        }
+    }
+
+    private static void setEditingEnabled(java.awt.Component component, boolean enabled) {
+        component.setEnabled(enabled);
+        if (component instanceof java.awt.Container) {
+            for (java.awt.Component child : ((java.awt.Container) component).getComponents()) { setEditingEnabled(child, enabled); }
+        }
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
@@ -571,6 +627,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
     // End of variables declaration//GEN-END:variables
 
     private void setSysPaths(String value1) {
+        RP.post(() -> {
         try {
             DefaultListModel<String> listModel = new DefaultListModel<>();
             PythonUtility.getCommandOutput(new String[]{value1, "-c",
@@ -578,10 +635,13 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
                     .lines().forEach(string -> {
                         listModel.addElement(string);
                     });
-            sysPathList.setModel(listModel);
+            SwingUtilities.invokeLater(() -> {
+                if (command.getText().equals(value1)) { sysPathList.setModel(listModel); }
+            });
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
         }
+        });
     }
 
 }
