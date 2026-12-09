@@ -16,6 +16,7 @@ public class PythonPlatformListRenderer extends DefaultListCellRenderer {
 
     private static final long serialVersionUID = 1L;
 
+    @org.openide.util.NbBundle.Messages("CTL_DefaultPythonPlatform={0} (Default)")
     @Override
     public Component getListCellRendererComponent(JList<?> list, Object value, int index,
             boolean isSelected, boolean cellHasFocus) {
@@ -23,7 +24,7 @@ public class PythonPlatformListRenderer extends DefaultListCellRenderer {
         JLabel label = (JLabel) super.getListCellRendererComponent(
                 list, value, index, isSelected, cellHasFocus);
         Quartet<String, String, String, Boolean> pyObject = (Quartet<String, String, String, Boolean>) value;
-        label.setText(pyObject.getValue0());//name
+        label.setText((pyObject.getValue3() ? Bundle.CTL_DefaultPythonPlatform(pyObject.getValue0()) : pyObject.getValue0()));//name
         label.setHorizontalTextPosition(JLabel.LEFT);
         if (pyObject.getValue3()) {//boolean
             label.setIcon(PythonPackagesListRenderer.ICON);

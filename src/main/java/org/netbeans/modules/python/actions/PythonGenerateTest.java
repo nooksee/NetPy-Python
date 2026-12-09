@@ -48,6 +48,12 @@ public class PythonGenerateTest {
         try {
             Project owner = FileOwnerQuery.getOwner(primaryFile);
             if (owner != null) {
+                String status = pynguinStatus(owner);
+                if (!status.equals(Bundle.CTL_PynguinInstalled())) {
+                    org.openide.DialogDisplayer.getDefault().notify(new org.openide.NotifyDescriptor.Message(
+                            status, org.openide.NotifyDescriptor.INFORMATION_MESSAGE));
+                    return;
+                }
                 Properties prop = PythonUtility.getProperties(owner, false);
                 if (!prop.getProperty("nbproject.test.generator.params", "")
                         .isEmpty()) {
@@ -109,6 +115,39 @@ public class PythonGenerateTest {
             }
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
+        }
+    }
+
+    @org.openide.util.NbBundle.Messages({
+        "CTL_PynguinInstalled=Pynguin is installed in the selected project interpreter.",
+        "CTL_PynguinMissing=Pynguin is not installed in the selected project interpreter.",
+        "CTL_PynguinUnknown=Pynguin availability could not be checked in the selected project interpreter."
+    })
+    public static String pynguinStatus(Project project) {
+        try {
+            return pynguinInstalled(PythonUtility.getProjectPythonExe(project.getProjectDirectory()))
+                    ? Bundle.CTL_PynguinInstalled()
+                    : Bundle.CTL_PynguinMissing();
+        } catch (IOException ex) {
+            return Bundle.CTL_PynguinUnknown();
+        }
+    }
+
+    static boolean pynguinInstalled(String python) throws IOException {
+        Process process = new ProcessBuilder(python, "-I", "-c",
+                "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('pynguin') else 1)")
+                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        try {
+            if (!process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                throw new IOException("Pynguin availability check timed out");
+            }
+            if (process.exitValue() > 1) { throw new IOException("Pynguin availability check failed"); }
+            return process.exitValue() == 0;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            process.destroyForcibly();
+            throw new IOException(ex);
         }
     }
 }

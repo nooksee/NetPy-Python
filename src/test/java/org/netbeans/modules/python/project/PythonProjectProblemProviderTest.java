@@ -64,6 +64,8 @@ public class PythonProjectProblemProviderTest {
         volatile boolean installed = true;
         AtomicBoolean sharedServer;
         volatile boolean missing;
+        boolean testsExist = true;
+        public boolean hasTests() { return testsExist; }
         String python = "/invented/.venv/bin/python";
         int packageInstalls;
         int serverInstalls;
@@ -235,5 +237,36 @@ public class PythonProjectProblemProviderTest {
         notify.invoke(null, owner);
         assertEquals(1, firstEvents.get());
         assertEquals(0, secondEvents.get());
+    }
+
+    @Test public void emptyProjectDoesNotRequestTestPackages() throws Exception {
+        Operations checks = new Operations();
+        checks.missing = true;
+        checks.testsExist = false;
+        var provider = new PythonProjectProblemProvider(project(), checks);
+        assertEquals("no tests means no test-package warning", 0, provider.getProblems().size());
+    }
+
+    @Test public void unresolvedProblemKeepsItsIdentityAcrossRefreshes() throws Exception {
+        Project project = project();
+        project.getProjectDirectory().createFolder(".venv");
+        Operations checks = new Operations();
+        checks.python = "/invented/bin/python";
+        var provider = new PythonProjectProblemProvider(project, checks);
+        var before = provider.getProblems().iterator().next();
+        provider.fireProblemsChange();
+        var after = provider.getProblems().iterator().next();
+        assertEquals("the same unresolved selection must not create a second problem row", before, after);
+        assertEquals(before.hashCode(), after.hashCode());
+    }
+
+    @Test public void emptyTestPackageAndRealTestsAreDistinguished() throws Exception {
+        var detect = PythonProjectProblemProvider.class.getDeclaredMethod("hasPythonTests", FileObject.class);
+        detect.setAccessible(true);
+        FileObject tests = FileUtil.createMemoryFileSystem().getRoot().createFolder("tests");
+        tests.createData("__init__.py");
+        assertEquals(false, detect.invoke(null, tests));
+        tests.createFolder("nested").createData("test_sample.py");
+        assertEquals(true, detect.invoke(null, tests));
     }
 }

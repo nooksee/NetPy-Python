@@ -9,6 +9,8 @@ import java.util.concurrent.FutureTask;
 import org.apache.commons.lang3.StringUtils;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ui.OpenProjects;
+import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileUtil;
 import org.netbeans.modules.python.PythonUtility;
 import org.netbeans.modules.python.projectproperties.PythonCustomizerProvider;
 import org.netbeans.spi.project.ui.ProjectProblemResolver;
@@ -27,6 +29,9 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
     private final Project project;
     private final ProjectProblemsProviderSupport problemsProviderSupport;
     private final ProblemOperations operations;
+    private final ProjectProblemResolver serverResolver = new LSPServerProblemResolverImpl();
+    private final ProjectProblemResolver packagesResolver = new VENVProblemResolverImpl();
+    private final ProjectProblemResolver selectionResolver = new VENVSelectionProblemResolverImpl();
 
     public PythonProjectProblemProvider(Project project) {
         this(project, new ProblemOperations() {
@@ -44,6 +49,18 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
             public boolean testPackagesMissing(String python) throws IOException {
                 return !StringUtils.containsAny(PythonUtility.getPipList(python), PythonUtility.VENV_DEPS);
             }
+
+            @Override
+            public boolean hasTests() throws IOException {
+                String configured = PythonUtility.getProperties(project, false).getProperty("nbproject.test.dir", "");
+                FileObject folder = configured.isBlank() ? project.getProjectDirectory().getFileObject("tests")
+                        : new java.io.File(configured).isAbsolute()
+                                ? FileUtil.toFileObject(FileUtil.normalizeFile(new java.io.File(configured)))
+                                : project.getProjectDirectory().getFileObject(configured);
+                return hasPythonTests(folder);
+            }
+
+            @Override public boolean customizerNotifiesProblems() { return true; }
 
             @Override
             public void installServer(ClassLoader loader) {
@@ -78,6 +95,8 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
         void installServer(ClassLoader loader);
         void installPackages();
         void showCustomizer();
+        default boolean hasTests() throws IOException { return true; }
+        default boolean customizerNotifiesProblems() { return false; }
     }
 
     public void fireProblemsChange() {
@@ -132,7 +151,7 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
             if (!operations.serverInstalled()) {
                 currentProblems.add(ProjectProblem.createError(Bundle.CTL_Server(),
                         Bundle.CTL_ServerNotInstalled(),
-                        new LSPServerProblemResolverImpl(project)));
+                        serverResolver));
             }
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
@@ -150,7 +169,7 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
                     || project.getProjectDirectory().getFileObject("venv") != null)
                     && !projectPythonExe.contains(".venv")) {
                 currentProblems.add(ProjectProblem.createWarning(Bundle.CTL_Venv(), Bundle.CTL_VenvSelection(),
-                        new VENVSelectionProblemResolverImpl(project)));
+                        selectionResolver));
             }
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
@@ -163,6 +182,7 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
     })
     private void isVenvDependenciesInstalled(Collection<ProjectProblem> currentProblems) {
         try {
+            if (!operations.hasTests()) { return; }
             String projectPythonExe = operations.projectPython();
             if (!projectPythonExe.contains(".venv")) {
                 return;
@@ -170,17 +190,24 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
 
             if (operations.testPackagesMissing(projectPythonExe)) {
                 currentProblems.add(ProjectProblem.createWarning(Bundle.CTL_VenvMissingDeps(), Bundle.CTL_VenvTestPackages(),
-                        new VENVProblemResolverImpl(project)));
+                        packagesResolver));
             }
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
         }
     }
 
-    private class LSPServerProblemResolverImpl implements ProjectProblemResolver {
-
-        public LSPServerProblemResolverImpl(Project p) {
+    static boolean hasPythonTests(FileObject folder) {
+        if (folder == null || !folder.isFolder()) { return false; }
+        java.util.Enumeration<? extends FileObject> files = folder.getChildren(true);
+        while (files.hasMoreElements()) {
+            FileObject file = files.nextElement();
+            if (file.isData() && file.getExt().equals("py") && !file.getName().equals("__init__")) { return true; }
         }
+        return false;
+    }
+
+    private class LSPServerProblemResolverImpl implements ProjectProblemResolver {
 
         @Override
         public Future<Result> resolve() {
@@ -199,12 +226,6 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
 
     private class VENVProblemResolverImpl implements ProjectProblemResolver {
 
-        Project p;
-
-        public VENVProblemResolverImpl(Project p) {
-            this.p = p;
-        }
-
         @Override
         public Future<Result> resolve() {
             FutureTask<Result> toRet = new FutureTask<>(() -> {
@@ -222,18 +243,14 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
 
     private class VENVSelectionProblemResolverImpl implements ProjectProblemResolver {
 
-        Project p;
-
-        public VENVSelectionProblemResolverImpl(Project p) {
-            this.p = p;
-        }
-
         @Override
         public Future<Result> resolve() {
             FutureTask<Result> toRet = new FutureTask<>(() -> {
                 try {
                     operations.showCustomizer();
-                    problemsProviderSupport.fireProblemsChange();
+                    if (!operations.customizerNotifiesProblems()) {
+                        problemsProviderSupport.fireProblemsChange();
+                    }
                 } catch (Exception e) {
                     return Result.create(Status.UNRESOLVED);
                 }

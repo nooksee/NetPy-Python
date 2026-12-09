@@ -109,6 +109,10 @@ public final class PythonCreateVEnvAction extends AbstractAction
     }
 
     public static void createEnv(PythonProject get, String python, String virtualmanager) throws IOException {
+        createEnv(get, python, virtualmanager, null);
+    }
+
+    public static void createEnv(PythonProject get, String python, String virtualmanager, Runnable onCreated) throws IOException {
         ProcessBuilder pb = new ProcessBuilder();
         pb.directory(FileUtil.toFile(get.getProjectDirectory()/*.getParent()*/));
         PythonUtility.manageRunEnvs(pb);
@@ -131,12 +135,10 @@ public final class PythonCreateVEnvAction extends AbstractAction
                                     .setStatusText(String.format("%s %s",
                                             Bundle.CTL_PythonCreateVEnvMessage(), virtualmanager));
                             LifecycleManager.getDefault().saveAll();
-                        },
-                        () -> {
-                            if (ProjectProblems.isBroken(get)) {
-                                ProjectProblems.showAlert(get);
-                            }
-                        }, true, true),
+                        }, () -> { }, true, true).postExecution((Integer exitCode) -> {
+                            if (exitCode == 0 && onCreated != null) { onCreated.run(); }
+                            if (ProjectProblems.isBroken(get)) { ProjectProblems.showAlert(get); }
+                        }),
                 String.format("%s %s (%s)", Bundle.CTL_PythonCreateVEnvMessage(),
                         virtualmanager, get.getProjectDirectory().getNameExt()));
 

@@ -104,16 +104,34 @@ public class PythonProjectWizardIterator
         String python = (String) wiz.getProperty("python");
         if (!venv.isEmpty()) {
             Project owner = FileOwnerQuery.getOwner(dir);
-            PythonCreateVEnvAction.createEnv((PythonProject) owner, python, venv);
             Properties prop = PythonUtility.getProperties(owner, false);
             prop.setProperty("nbproject.virtualmanager", venv);
             prop.store(new FileWriter(FileUtil.toFile(owner.getProjectDirectory()
                     .getFileObject("nbproject/project.properties"))), null);
+            PythonCreateVEnvAction.createEnv((PythonProject) owner, python, venv,
+                    () -> selectCreatedEnvironment(owner));
         }
 
         resultSet.add(dir.getFileObject("main.py"));
 
         return resultSet;
+    }
+
+    static void selectCreatedEnvironment(Project owner) {
+        try {
+            Properties properties = PythonUtility.getProperties(owner, true);
+            properties.setProperty("nbproject.python_path", PythonUtility.normalizeVenvPath(
+                    FileUtil.toFile(owner.getProjectDirectory()).toPath()));
+            try (FileWriter writer = new FileWriter(FileUtil.toFile(owner.getProjectDirectory()
+                    .getFileObject("nbproject/project.properties")))) {
+                properties.store(writer, null);
+            }
+            org.netbeans.modules.python.project.PythonProjectProblemProvider provider = owner.getLookup()
+                    .lookup(org.netbeans.modules.python.project.PythonProjectProblemProvider.class);
+            if (provider != null) { provider.fireProblemsChange(); }
+        } catch (IOException ex) {
+            Exceptions.printStackTrace(ex);
+        }
     }
 
     @Override

@@ -384,6 +384,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
             setSysPaths(py.getValue1());
 
         }
+        updateRemoveEnabled();
     }//GEN-LAST:event_platformListValueChanged
 
     private void newPlatformActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_newPlatformActionPerformed
@@ -402,6 +403,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
         if (selectedIndex != -1) {
             Quartet<String, String, String, Boolean> py = (Quartet) platformList.getSelectedValue();
             DefaultListModel model = (DefaultListModel) platformList.getModel();
+            if (py.getValue3() || model.size() <= 1) { return; }
             model.remove(selectedIndex);
             PythonPlatformManager.delete(py.getValue1());
             reloadDetection();
@@ -506,6 +508,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
                     sysCheckBox.setSelected(NbPreferences.root().getBoolean("sysEnv", true));
                     loaded = true;
                     setEditingEnabled(this, true);
+                    updateRemoveEnabled();
                     controller.loaded();
                 });
             } catch (IOException | RuntimeException ex) {
@@ -586,6 +589,12 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
         } catch (IOException ex) {
             org.openide.DialogDisplayer.getDefault().notify(new org.openide.NotifyDescriptor.Message(Bundle.CTL_PlatformInvalid()));
         }
+    }
+
+    private void updateRemoveEnabled() {
+        Object selected = platformList.getSelectedValue();
+        removePlatform.setEnabled(loaded && selected != null && platformList.getModel().getSize() > 1
+                && !((Quartet<String, String, String, Boolean>) selected).getValue3());
     }
 
     private static void setEditingEnabled(java.awt.Component component, boolean enabled) {

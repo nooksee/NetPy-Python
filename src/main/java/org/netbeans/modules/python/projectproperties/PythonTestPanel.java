@@ -27,6 +27,7 @@ public class PythonTestPanel extends javax.swing.JPanel implements DocumentListe
     /**
      * Creates new form PythonTestPanel
      */
+    @org.openide.util.NbBundle.Messages("CTL_CheckPynguin=Checking Pynguin availability...")
     public PythonTestPanel(PythonProject project) {
         initComponents();
         testFrameworkComboBox.setRenderer(new PythonFrameworkCellRenderer());
@@ -34,6 +35,12 @@ public class PythonTestPanel extends javax.swing.JPanel implements DocumentListe
         testFrameworkParamsTextField.getDocument().addDocumentListener(this);
         testGeneratorDirTextField.getDocument().addDocumentListener(this);
         this.project = project;
+        javax.swing.JLabel pynguinStatus = new javax.swing.JLabel(Bundle.CTL_CheckPynguin());
+        add(pynguinStatus, java.awt.BorderLayout.PAGE_END);
+        org.openide.util.RequestProcessor.getDefault().post(() -> {
+            String status = org.netbeans.modules.python.actions.PythonGenerateTest.pynguinStatus(project);
+            javax.swing.SwingUtilities.invokeLater(() -> pynguinStatus.setText(status));
+        });
         loadProperties();
     }
 
