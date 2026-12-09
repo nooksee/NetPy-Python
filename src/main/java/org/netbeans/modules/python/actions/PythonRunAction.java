@@ -31,7 +31,7 @@ import org.openide.util.Utilities;
 )
 @ActionReferences({
     @ActionReference(path = "Editors/text/x-python/Popup", position = 0),
-    @ActionReference(path = "Loaders/text/x-python/Actions", position = 0)
+    @ActionReference(path = "Loaders/text/x-python/Actions", position = 150)
 })
 @Messages("CTL_RunAction=Run Single Python File")
 public final class PythonRunAction extends AbstractAction implements LookupListener, ContextAwareAction {
@@ -93,6 +93,9 @@ public final class PythonRunAction extends AbstractAction implements LookupListe
 
     @Override
     public void actionPerformed(ActionEvent ev) {
+        if (!isEnabled()) {
+            return;
+        }
         PythonRun.runAction(null, lkpInfo.allInstances().stream().findFirst().get(), false);
     }
 }

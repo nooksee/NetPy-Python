@@ -101,4 +101,29 @@ public class PythonRegistrationOrderTest {
         assertTrue("no scoped registrations were read", checked > 0);
         assertTrue("registration ordering findings: " + findings, findings.isEmpty());
     }
+    @Test public void fileOpenPrecedesRunAndEditorRunStaysFirst() throws Exception {
+        Map<String, Element> entries = new HashMap<>();
+        List<String> duplicates = new ArrayList<>();
+        read(layer(SOURCE), "", entries, duplicates);
+        read(layer(GENERATED), "", entries, duplicates);
+        String loader = "Loaders/text/x-python/Actions/";
+        String editor = "Editors/text/x-python/Popup/";
+        String standalone = "org-netbeans-modules-python-RunAction.shadow";
+        String open = "org-openide-actions-OpenAction.shadow";
+        List<String> fileActions = orderedChildren(entries, loader);
+        assertTrue("file Open first, followed immediately by the two Run routes: " + fileActions,
+                fileActions.subList(0, 3).equals(List.of(open, standalone, "RunFile.shadow")));
+        assertTrue("Run routes stay before the existing Open separator",
+                Integer.parseInt(position(entries.get(loader + "RunFile.shadow"))) < 200);
+        List<String> editorActions = orderedChildren(entries, editor);
+        assertTrue("editor Run routes stay first: " + editorActions,
+                editorActions.subList(0, 2).equals(List.of(standalone, "RunFile.shadow")));
+    }
+
+    private static List<String> orderedChildren(Map<String, Element> entries, String folder) {
+        return entries.keySet().stream()
+                .filter(path -> path.startsWith(folder) && path.indexOf('/', folder.length()) < 0)
+                .sorted(java.util.Comparator.comparingInt(path -> Integer.parseInt(position(entries.get(path)))))
+                .map(path -> path.substring(folder.length())).collect(java.util.stream.Collectors.toList());
+    }
 }
