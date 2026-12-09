@@ -320,9 +320,15 @@
         <folder name="Editor">
             <folder name="Formatting">
                 <folder name="text"><folder name="x-python">
+                    <file name="TabsAndIndents.instance">
+                        <attr name="instanceOf" stringvalue="org.netbeans.modules.options.editor.spi.PreferencesCustomizer$Factory"/>
+                        <attr name="instanceCreate" methodvalue="org.netbeans.modules.options.editor.spi.CustomizerFactories.createDefaultTabsAndIndentsCustomizerFactory"/>
+                        <attr name="position" intvalue="100"/>
+                    </file>
                     <file name="PythonFormattingOptionsPanelController.instance">
                         <attr name="instanceClass" stringvalue="org.netbeans.modules.python.options.PythonFormattingOptionsPanelController"/>
                         <attr name="instanceOf" stringvalue="org.netbeans.spi.options.OptionsPanelController"/>
+                        <attr name="position" intvalue="200"/>
                     </file>
                 </folder></folder>
             </folder>

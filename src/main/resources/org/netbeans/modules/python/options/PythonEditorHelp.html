@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html><head><title>Python Editor Help</title></head><body>
+<h1>Python Editor</h1>
+<h2>Formatting</h2>
+<p>Tabs And Indents controls editor whitespace and can inherit All Languages settings.
+The Python formatter category chooses a language server formatter, line length and import sorting.
+Ruff and Black normally format with four spaces; their project configuration can override formatter defaults.
+Editor tab settings and pycodestyle indentation checks do not change formatter indentation.
+The stock Tabs And Indents preview shows the Python example. The separate formatter category cannot
+provide the stock live preview through the supported controller interface. Format an open Python file to see server output.</p>
+<p>Choosing Ruff enables its shared lint and format plugin. Choosing Black preserves Ruff linting.
+Disabling Ruff in Hints also stops Ruff formatting. Custom or legacy formatter combinations remain in Configs.
+The pycodestyle indentation check is also in Configs, under plugins.pycodestyle.indentSize.</p>
+<h2>Hints</h2>
+<p>Select a tool to see its description. Use its checkbox or Space to enable or disable it.
+Ruff Show As sets the default diagnostic severity; more-specific rule prefixes in
+plugins.ruff.severities retain precedence. Tool default removes only the empty prefix.
+Other tools determine their own diagnostic severities, so their Show As remains Tool default.
+Unknown custom values remain in Configs. Installed server plugins are required.
+Mypy, Pylint and duplicate linters can slow editing; enable only the checks you need.</p>
+<h2>Applying settings</h2>
+<p>Apply sends changed settings to servers with open Python files.
+After startup or restart, unchanged Apply sends nothing.
+Reopening a project sends saved settings. Standalone files need an explicit setting change.
+Black configuration caching may also require a server restart.
+Project configuration retains its backend-specific precedence.</p>
+<h2>Other Editor pages</h2>
+<p>Highlighting uses the shared Language Server Protocol Client (generic) Mark Occurrences control.
+Python Folding uses the server folding ranges. Python snippets remain in Code Templates.
+Code Completion settings remain in Lsp Server &gt; Configs: NetBeans 32 does not expose the required
+completion factory to this module. The installed server has no inline hints capability, so Python
+does not appear in Inline Hints. The empty TextMate category is supplied by another module.</p>
+</body></html>
