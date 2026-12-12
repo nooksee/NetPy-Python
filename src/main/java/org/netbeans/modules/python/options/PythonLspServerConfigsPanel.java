@@ -11,8 +11,8 @@ import javax.swing.event.DocumentListener;
 import org.netbeans.modules.python.PythonUtility;
 import org.openide.util.Exceptions;
 import org.openide.util.NbPreferences;
-import org.openide.util.Pair;
 import org.openide.util.RequestProcessor;
+import org.openide.util.NbBundle;
 
 final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
 
@@ -33,11 +33,77 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
         "ptpython",
         "ipython",
         "pytest",
-        "pynguin",
         "build",
         "pdoc",
         "poetry"
     };
+
+    static final class PackageRow {
+        final String distribution;
+        final String label;
+        final boolean installed;
+        PackageRow(String distribution, String label, boolean installed) {
+            this.distribution = distribution; this.label = label; this.installed = installed;
+        }
+        boolean heading() { return distribution == null; }
+        @Override public String toString() { return label; }
+    }
+
+    static String normalizePackage(String name) {
+        return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[-_.]+", "-");
+    }
+
+    @NbBundle.Messages({
+        "CTL_LspPackages=Language Server and Plugins", "CTL_PythonTools=Tools",
+        "CTL_PackageInstall=Install", "CTL_PackageUpdate=Update", "CTL_PackageOperation={0} {1}",
+        "CTL_PythonLspServer=python-lsp-server", "CTL_LspIsort=python-lsp-isort",
+        "CTL_LspRuff=Ruff (python-lsp-ruff)", "CTL_LspMypy=Mypy (pylsp-mypy)",
+        "CTL_LspRope=Rope (pylsp-rope)", "CTL_Black=Black", "CTL_LspBlack=python-lsp-black",
+        "CTL_Isort=isort", "CTL_Memestra=Memestra", "CTL_Ptpython=ptpython", "CTL_IPython=IPython",
+        "CTL_Pytest=pytest", "CTL_Build=build", "CTL_Pdoc=pdoc", "CTL_Poetry=Poetry"
+    })
+    static String packageLabel(String id) {
+        return switch (id) {
+            case "pylsp" -> Bundle.CTL_PythonLspServer();
+            case "python-lsp-isort" -> Bundle.CTL_LspIsort();
+            case "python-lsp-ruff" -> Bundle.CTL_LspRuff();
+            case "pylsp-mypy" -> Bundle.CTL_LspMypy();
+            case "pylsp-rope" -> Bundle.CTL_LspRope();
+            case "black" -> Bundle.CTL_Black();
+            case "python-lsp-black" -> Bundle.CTL_LspBlack();
+            case "isort" -> Bundle.CTL_Isort();
+            case "pyls-memestra" -> Bundle.CTL_Memestra();
+            case "ptpython" -> Bundle.CTL_Ptpython();
+            case "ipython" -> Bundle.CTL_IPython();
+            case "pytest" -> Bundle.CTL_Pytest();
+            case "build" -> Bundle.CTL_Build();
+            case "pdoc" -> Bundle.CTL_Pdoc();
+            case "poetry" -> Bundle.CTL_Poetry();
+            default -> throw new IllegalArgumentException(id);
+        };
+    }
+
+    static DefaultListModel<PackageRow> packageRows(String pipListOutput) {
+        java.util.Set<String> installed = new java.util.HashSet<>();
+        pipListOutput.lines().forEach(line -> {
+            String[] columns = line.trim().split("\\s+");
+            if (columns.length >= 2 && columns[0].matches("[A-Za-z0-9][A-Za-z0-9._-]*")
+                    && columns[1].matches("[0-9].*")) { installed.add(normalizePackage(columns[0])); }
+        });
+        DefaultListModel<PackageRow> model = new DefaultListModel<>();
+        model.addElement(new PackageRow(null, Bundle.CTL_LspPackages(), false));
+        for (String id : PACKAGES) {
+            if (id.equals("ptpython")) { model.addElement(new PackageRow(null, Bundle.CTL_PythonTools(), false)); }
+            String distribution = id.equals("pylsp") ? "python-lsp-server" : id;
+            model.addElement(new PackageRow(distribution, packageLabel(id), installed.contains(normalizePackage(distribution))));
+        }
+        return model;
+    }
+
+    static String[] packageCommand(String python, PackageRow row) {
+        if (row == null || row.heading()) { return null; }
+        return new String[]{python, "-m", "pip", "install", "--upgrade", row.distribution};
+    }
 
     private final PythonLspServerConfigsOptionsPanelController controller;
     private PythonEditorSettings.RawSnapshot snapshot;
@@ -102,6 +168,7 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
         lspServerLabel.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         org.openide.awt.Mnemonics.setLocalizedText(lspServerLabel, org.openide.util.NbBundle.getMessage(PythonLspServerConfigsPanel.class, "PythonLspServerConfigsPanel.lspServerLabel.text")); // NOI18N
 
+        lspList.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         lspList.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseClicked(java.awt.event.MouseEvent evt) {
                 lspListMouseClicked(evt);
@@ -197,24 +264,26 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
     }//GEN-LAST:event_lspServerCheckBoxStateChanged
 
     private void lspListMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lspListMouseClicked
-        if (SwingUtilities.isRightMouseButton(evt)) {
-            Pair<String, Boolean> selected = (Pair<String, Boolean>) lspList.getSelectedValue();
-            if (!selected.second()) {
-                JPopupMenu menu = new JPopupMenu();
-                JMenuItem pm = new JMenuItem("Install");
-                pm.addActionListener((ActionEvent e) -> {
-                    String[] cmd = {
-                        PythonUtility.getLspPythonExe(), "-m", "pip", "install",
-                        "--upgrade", selected.first()
-                    };
-                    PythonUtility.processExecutor(cmd, String.format("%s %s", "Installing", selected.first()));
-                });
-                menu.add(pm);
-                menu.show(evt.getComponent(), evt.getX(), evt.getY());
-            }
-
-        }
+        if (!SwingUtilities.isRightMouseButton(evt)) { return; }
+        JPopupMenu menu = packageMenuAt(evt.getPoint());
+        if (menu != null) { menu.show(evt.getComponent(), evt.getX(), evt.getY()); }
     }//GEN-LAST:event_lspListMouseClicked
+
+    JPopupMenu packageMenuAt(java.awt.Point point) {
+        int index = lspList.locationToIndex(point);
+        if (index < 0 || !lspList.getCellBounds(index, index).contains(point)) { return null; }
+        Object value = lspList.getModel().getElementAt(index);
+        if (!(value instanceof PackageRow) || ((PackageRow) value).heading()) { return null; }
+        PackageRow row = (PackageRow) value;
+        lspList.setSelectedIndex(index);
+        String action = row.installed ? Bundle.CTL_PackageUpdate() : Bundle.CTL_PackageInstall();
+        JMenuItem item = new JMenuItem(action);
+        item.addActionListener((ActionEvent event) -> PythonUtility.processExecutor(
+                packageCommand(PythonUtility.getLspPythonExe(), row), Bundle.CTL_PackageOperation(action, row.distribution)));
+        JPopupMenu menu = new JPopupMenu();
+        menu.add(item);
+        return menu;
+    }
 
     void load() {
         loading = true;
@@ -236,10 +305,7 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
                 String server = PythonUtility.getServerVersion();
                 String python = PythonUtility.getVersion(PythonUtility.getLspPythonExe());
                 String pipListOutput = PythonUtility.getPipList(PythonUtility.getLspPythonExe());
-                DefaultListModel<Pair<String, Boolean>> model = new DefaultListModel<>();
-                for (String pipPackage : PACKAGES) {
-                    model.addElement(Pair.of(pipPackage, pipListOutput.contains(pipPackage)));
-                }
+                DefaultListModel<PackageRow> model = packageRows(pipListOutput);
                 SwingUtilities.invokeLater(() -> {
                     lspServerLabel.setText(String.format("%s%s", "Current Version: ", server));
                     lspPythonVersionLabel.setText(String.format("%s%s", "Python Version: ", python));

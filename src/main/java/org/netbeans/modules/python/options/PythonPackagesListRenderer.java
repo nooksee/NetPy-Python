@@ -6,7 +6,6 @@ import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import org.openide.util.ImageUtilities;
-import org.openide.util.Pair;
 
 /**
  *
@@ -19,26 +18,27 @@ public class PythonPackagesListRenderer extends DefaultListCellRenderer {
             .loadImage("org/netbeans/modules/python/passed.png", false));
     static final Icon ICON_ERROR = ImageUtilities.image2Icon(ImageUtilities
             .loadImage("org/netbeans/modules/python/test-error_16.png", false));
-    static final Icon ICON_WARN = ImageUtilities.image2Icon(ImageUtilities
-            .loadImage("org/netbeans/modules/python/warning.svg", false));
 
+    @org.openide.util.NbBundle.Messages({"CTL_PackageInstalled=Installed", "CTL_PackageMissing=Not Installed"})
     @Override
     public Component getListCellRendererComponent(JList<?> list, Object value, int index,
             boolean isSelected, boolean cellHasFocus) {
 
         JLabel label = (JLabel) super.getListCellRendererComponent(
                 list, value, index, isSelected, cellHasFocus);
-        Pair<String, Boolean> pyPackage = (Pair<String, Boolean>) value;
-        label.setText(pyPackage.first());
+        PythonLspServerConfigsPanel.PackageRow row = (PythonLspServerConfigsPanel.PackageRow) value;
+        label.setText(row.label);
+        label.setIcon(null);
+        label.setToolTipText(null);
+        label.setFont(list.getFont());
         label.setHorizontalTextPosition(JLabel.LEFT);
-        if (pyPackage.second()) {
-            label.setToolTipText("Installed");
+        if (row.heading()) {
+            label.setFont(list.getFont().deriveFont(java.awt.Font.BOLD));
+        } else if (row.installed) {
+            label.setToolTipText(Bundle.CTL_PackageInstalled());
             label.setIcon(ICON);
-        } else if (pyPackage.first().equals("pynguin")) {
-            label.setToolTipText("Not Installed");
-            label.setIcon(ICON_WARN);
         } else {
-            label.setToolTipText("Not Installed");
+            label.setToolTipText(Bundle.CTL_PackageMissing());
             label.setIcon(ICON_ERROR);
 
         }

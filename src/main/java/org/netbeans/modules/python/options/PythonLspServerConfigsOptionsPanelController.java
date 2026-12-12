@@ -16,7 +16,7 @@ import org.openide.util.Lookup;
         position = 10
 )
 @org.openide.util.NbBundle.Messages({
-    "AdvancedOption_DisplayName_LspServerConfigs=Lsp Server",
+    "AdvancedOption_DisplayName_LspServerConfigs=Language Server and Tools",
     "AdvancedOption_Keywords_LspServerConfigs=PyLspServer"
 })
 public final class PythonLspServerConfigsOptionsPanelController
