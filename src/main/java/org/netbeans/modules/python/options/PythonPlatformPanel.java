@@ -69,7 +69,6 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
         platformLabel = new javax.swing.JLabel();
         newPlatform = new javax.swing.JButton();
         removePlatform = new javax.swing.JButton();
-        autoDetectPlatform = new javax.swing.JButton();
         infoTabbedPane = new javax.swing.JTabbedPane();
         mainPanel = new javax.swing.JPanel();
         platformNameLabel = new javax.swing.JLabel();
@@ -114,13 +113,6 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
         removePlatform.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 removePlatformActionPerformed(evt);
-            }
-        });
-
-        org.openide.awt.Mnemonics.setLocalizedText(autoDetectPlatform, org.openide.util.NbBundle.getMessage(PythonPlatformPanel.class, "PythonPlatformPanel.autoDetectPlatform.text")); // NOI18N
-        autoDetectPlatform.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                autoDetectPlatformActionPerformed(evt);
             }
         });
 
@@ -342,37 +334,35 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
                 .addContainerGap()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(platformLabel)
-                    .addComponent(platformScrollPane, javax.swing.GroupLayout.PREFERRED_SIZE, 180, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(autoDetectPlatform, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(makePlatformDefault, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(newPlatform, javax.swing.GroupLayout.PREFERRED_SIZE, 88, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addComponent(platformScrollPane, javax.swing.GroupLayout.PREFERRED_SIZE, 200, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(removePlatform, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(infoTabbedPane)
+                        .addComponent(infoTabbedPane))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(newPlatform)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(removePlatform)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                        .addComponent(makePlatformDefault)))
                 .addContainerGap())
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
                 .addContainerGap()
+                .addComponent(platformLabel)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(infoTabbedPane)
-                    .addGroup(layout.createSequentialGroup()
-                        .addComponent(platformLabel)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(platformScrollPane)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(removePlatform)
-                            .addComponent(newPlatform))
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(autoDetectPlatform)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(makePlatformDefault))))
+                    .addComponent(platformScrollPane))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(newPlatform)
+                    .addComponent(removePlatform)
+                    .addComponent(makePlatformDefault))
+                .addContainerGap())
         );
     }// </editor-fold>//GEN-END:initComponents
 
@@ -388,9 +378,8 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
     }//GEN-LAST:event_platformListValueChanged
 
     private void newPlatformActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_newPlatformActionPerformed
-        final JFileChooser fc = new JFileChooser();
-        fc.setFileHidingEnabled(false);
-        fc.setFileSelectionMode(JFileChooser.FILES_ONLY);
+        if (!valid()) { return; }
+        final JFileChooser fc = addPlatformChooser();
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             addPlatform(fc.getSelectedFile().getAbsolutePath());
         }
@@ -411,11 +400,24 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
         }
     }//GEN-LAST:event_removePlatformActionPerformed
 
-    private void autoDetectPlatformActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_autoDetectPlatformActionPerformed
-        if (!valid()) { return; }
-        PythonPlatformManager.refresh();
-        reloadDetection();
-    }//GEN-LAST:event_autoDetectPlatformActionPerformed
+    @NbBundle.Messages({"CTL_AddPythonPlatform=Add Python Platform", "CTL_AutoDetectPythonPlatforms=Auto Detect"})
+    JFileChooser addPlatformChooser() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle(Bundle.CTL_AddPythonPlatform());
+        chooser.setFileHidingEnabled(false);
+        chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+        javax.swing.JButton detect = new javax.swing.JButton(Bundle.CTL_AutoDetectPythonPlatforms());
+        detect.addActionListener(event -> {
+            if (!valid()) { return; }
+            PythonPlatformManager.refresh();
+            reloadDetection();
+            chooser.cancelSelection();
+        });
+        javax.swing.JPanel accessory = new javax.swing.JPanel(new java.awt.BorderLayout());
+        accessory.add(detect, java.awt.BorderLayout.NORTH);
+        chooser.setAccessory(accessory);
+        return chooser;
+    }
 
     int defaultIndex = 0;
 
@@ -606,7 +608,6 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton addVariableButton;
-    private javax.swing.JButton autoDetectPlatform;
     private javax.swing.JTextField command;
     private javax.swing.JButton deleteButton;
     private javax.swing.JPanel envsPanel;

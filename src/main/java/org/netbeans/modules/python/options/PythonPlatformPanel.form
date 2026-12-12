@@ -39,19 +39,21 @@
       <Group type="103" groupAlignment="0" attributes="0">
           <Group type="102" alignment="0" attributes="0">
               <EmptySpace max="-2" attributes="0"/>
-              <Group type="103" groupAlignment="0" max="-2" attributes="0">
+              <Group type="103" groupAlignment="0" attributes="0">
                   <Component id="platformLabel" alignment="0" min="-2" max="-2" attributes="0"/>
-                  <Component id="platformScrollPane" alignment="0" min="-2" pref="180" max="-2" attributes="2"/>
-                  <Component id="autoDetectPlatform" alignment="0" max="32767" attributes="1"/>
-                  <Component id="makePlatformDefault" alignment="0" max="32767" attributes="0"/>
                   <Group type="102" alignment="0" attributes="0">
-                      <Component id="newPlatform" min="-2" pref="88" max="-2" attributes="0"/>
+                      <Component id="platformScrollPane" min="-2" pref="200" max="-2" attributes="2"/>
                       <EmptySpace max="-2" attributes="0"/>
-                      <Component id="removePlatform" max="32767" attributes="0"/>
+                      <Component id="infoTabbedPane" max="32767" attributes="0"/>
+                  </Group>
+                  <Group type="102" alignment="0" attributes="0">
+                      <Component id="newPlatform" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace max="-2" attributes="0"/>
+                      <Component id="removePlatform" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace pref="0" max="32767" attributes="0"/>
+                      <Component id="makePlatformDefault" min="-2" max="-2" attributes="0"/>
                   </Group>
               </Group>
-              <EmptySpace max="-2" attributes="0"/>
-              <Component id="infoTabbedPane" max="32767" attributes="0"/>
               <EmptySpace max="-2" attributes="0"/>
           </Group>
       </Group>
@@ -60,23 +62,19 @@
       <Group type="103" groupAlignment="0" attributes="0">
           <Group type="102" alignment="0" attributes="0">
               <EmptySpace min="-2" max="-2" attributes="0"/>
+              <Component id="platformLabel" min="-2" max="-2" attributes="0"/>
+              <EmptySpace min="-2" max="-2" attributes="0"/>
               <Group type="103" groupAlignment="0" attributes="0">
                   <Component id="infoTabbedPane" alignment="0" max="32767" attributes="0"/>
-                  <Group type="102" alignment="0" attributes="0">
-                      <Component id="platformLabel" min="-2" max="-2" attributes="0"/>
-                      <EmptySpace min="-2" max="-2" attributes="0"/>
-                      <Component id="platformScrollPane" max="32767" attributes="0"/>
-                      <EmptySpace min="-2" max="-2" attributes="0"/>
-                      <Group type="103" groupAlignment="3" attributes="0">
-                          <Component id="removePlatform" alignment="3" min="-2" max="-2" attributes="0"/>
-                          <Component id="newPlatform" alignment="3" min="-2" max="-2" attributes="0"/>
-                      </Group>
-                      <EmptySpace min="-2" max="-2" attributes="0"/>
-                      <Component id="autoDetectPlatform" min="-2" max="-2" attributes="0"/>
-                      <EmptySpace max="-2" attributes="0"/>
-                      <Component id="makePlatformDefault" min="-2" max="-2" attributes="0"/>
-                  </Group>
+                  <Component id="platformScrollPane" max="32767" attributes="0"/>
               </Group>
+              <EmptySpace min="-2" max="-2" attributes="0"/>
+              <Group type="103" groupAlignment="3" attributes="0">
+                  <Component id="newPlatform" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="removePlatform" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="makePlatformDefault" alignment="3" min="-2" max="-2" attributes="0"/>
+              </Group>
+              <EmptySpace min="-2" max="-2" attributes="0"/>
           </Group>
       </Group>
     </DimensionLayout>
@@ -124,16 +122,6 @@
       </Properties>
       <Events>
         <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="removePlatformActionPerformed"/>
-      </Events>
-    </Component>
-    <Component class="javax.swing.JButton" name="autoDetectPlatform">
-      <Properties>
-        <Property name="text" type="java.lang.String" editor="org.netbeans.modules.i18n.form.FormI18nStringEditor">
-          <ResourceString bundle="org/netbeans/modules/python/options/Bundle.properties" key="PythonPlatformPanel.autoDetectPlatform.text" replaceFormat="org.openide.util.NbBundle.getMessage({sourceFileName}.class, &quot;{key}&quot;)"/>
-        </Property>
-      </Properties>
-      <Events>
-        <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="autoDetectPlatformActionPerformed"/>
       </Events>
     </Component>
     <Container class="javax.swing.JTabbedPane" name="infoTabbedPane">
