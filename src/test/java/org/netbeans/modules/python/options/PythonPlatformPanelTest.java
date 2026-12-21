@@ -63,7 +63,7 @@ public class PythonPlatformPanelTest {
                 JButton remove = (JButton) field(panel, "removePlatform");
                 Component details = field(panel, "infoTabbedPane");
                 Component list = field(panel, "platformScrollPane");
-                assertEquals("Add Platform...", add.getText());
+                assertEquals("Add Interpreter...", add.getText());
                 assertEquals(add.getY(), remove.getY());
                 assertTrue(add.getY() >= details.getY() + details.getHeight());
                 assertTrue(add.getY() >= list.getY() + list.getHeight());
@@ -81,7 +81,7 @@ public class PythonPlatformPanelTest {
             PythonPlatformPanel panel = new PythonPlatformPanel(new PythonPlatformOptionsPanelController());
             try {
                 JFileChooser chooser = panel.addPlatformChooser();
-                assertEquals("Add Python Platform", chooser.getDialogTitle());
+                assertEquals("Add Python Interpreter", chooser.getDialogTitle());
                 assertEquals(JFileChooser.FILES_ONLY, chooser.getFileSelectionMode());
                 assertEquals(1, buttons(chooser.getAccessory(), "Auto Detect"));
                 assertFalse(((javax.swing.JTextField) field(panel, "command")).isEditable());

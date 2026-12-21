@@ -343,7 +343,7 @@
         </folder>
         <folder name="PreviewExamples">
             <folder name="text">
-                <file name="x-python" url="Python.py"/>
+                <file name="x-python" url="FormattingPreview.py"/>
             </folder>
         </folder>
     </folder>

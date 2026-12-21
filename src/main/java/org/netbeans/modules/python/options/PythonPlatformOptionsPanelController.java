@@ -9,8 +9,8 @@ import org.openide.util.HelpCtx;
 import org.openide.util.Lookup;
 
 @org.openide.util.NbBundle.Messages({
-    "AdvancedOption_DisplayName_PythonPlatform=Python Platform",
-    "AdvancedOption_Keywords_PythonPlatform=PythonPlatform"
+    "AdvancedOption_DisplayName_PythonPlatform=Python Interpreters",
+    "AdvancedOption_Keywords_PythonPlatform=Python Interpreter"
 })
 public final class PythonPlatformOptionsPanelController extends OptionsPanelController {
 

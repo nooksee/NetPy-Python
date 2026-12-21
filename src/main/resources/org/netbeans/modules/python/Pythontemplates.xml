@@ -5,115 +5,128 @@
         <code><![CDATA[def __repr__(self) -> str:
     return ${super().__repr__()}]]>
         </code>
+        <description><![CDATA[Define the representation used by repr()]]></description>
     </codetemplate>
     <codetemplate abbreviation="def" uuid="python-3" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def ${name}(${1 default="parameters"}):
     """${Documentation}"""
     ${cursor}]]>
         </code>
-        <description><![CDATA[ct_def]]></description>
+        <description><![CDATA[Define a function with a docstring]]></description>
     </codetemplate>
     <codetemplate abbreviation="getattribute" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __getattribute__(self, name: str) -> Any:
     return ${super().__getattribute__(name)}]]>
         </code>
+        <description><![CDATA[Customize attribute lookup]]></description>
     </codetemplate>
     <codetemplate abbreviation="setattr" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __setattr__(self, name: str, value: Any) -> None:
     ${super().__setattr__(name, value)}]]>
         </code>
+        <description><![CDATA[Customize attribute assignment]]></description>
     </codetemplate>
     <codetemplate abbreviation="init_subclass" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __init_subclass__(cls) -> None:
     ${super().__init_subclass__()}]]>
         </code>
+        <description><![CDATA[Initialize a new subclass]]></description>
     </codetemplate>
     <codetemplate abbreviation="dir" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __dir__(self) -> Iterable[str]:
     return ${super().__dir__()}]]>
         </code>
+        <description><![CDATA[List attribute names for dir()]]></description>
     </codetemplate>
     <codetemplate abbreviation="imp" uuid="python-9" xml:space="preserve" contexts="python-code">
         <code><![CDATA[import ${libraryName}
 ${cursor}]]>
         </code>
-        <description><![CDATA[ct_imp]]></description>
+        <description><![CDATA[Import a module]]></description>
     </codetemplate>
     <codetemplate abbreviation="wh" uuid="python-1" xml:space="preserve" contexts="python-code">
         <code><![CDATA[while ${EXP}:
     ${cursor}]]>
         </code>
-        <description><![CDATA[ct_wh]]></description>
+        <description><![CDATA[Repeat while a condition is true]]></description>
     </codetemplate>
     <codetemplate abbreviation="bre" uuid="python-5" xml:space="preserve" contexts="python-code">
         <code><![CDATA[break
     ${cursor}]]>
         </code>
-        <description><![CDATA[ct_bre]]></description>
+        <description><![CDATA[Exit the current loop]]></description>
     </codetemplate>
     <codetemplate abbreviation="delattr" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __delattr__(self, name: str) -> None:
     ${super().__delattr__(name)}]]>
         </code>
+        <description><![CDATA[Customize attribute deletion]]></description>
     </codetemplate>
     <codetemplate abbreviation="rai" uuid="python-13" xml:space="preserve" contexts="python-code">
         <code><![CDATA[raise ${Exception}
     ${cursor}]]>
         </code>
-        <description><![CDATA[ct_rai]]></description>
+        <description><![CDATA[Raise an exception]]></description>
     </codetemplate>
     <codetemplate abbreviation="cont" uuid="python-6" xml:space="preserve" contexts="python-code">
         <code><![CDATA[continue
     ${cursor}]]>
         </code>
-        <description><![CDATA[ct_cont]]></description>
+        <description><![CDATA[Skip to the next loop iteration]]></description>
     </codetemplate>
     <codetemplate abbreviation="if" uuid="python-14" xml:space="preserve" contexts="python-code">
         <code><![CDATA[if ${condition}:
     ${cursor}]]>
         </code>
-        <description><![CDATA[ct_if]]></description>
+        <description><![CDATA[Run code if a condition is true]]></description>
     </codetemplate>
     <codetemplate abbreviation="class" xml:space="preserve" contexts="python-code">
         <code><![CDATA[@property
 def __class__(self: _T) -> Type[_T]:
     return ${super().__class__()}]]>
         </code>
+        <description><![CDATA[Define the __class__ property]]></description>
     </codetemplate>
     <codetemplate abbreviation="reduce" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __reduce__(self) -> str | Tuple[Any, ...]:
     return ${super().__reduce__()}]]>
         </code>
+        <description><![CDATA[Describe how to pickle an object]]></description>
     </codetemplate>
     <codetemplate abbreviation="init" uuid="python-4" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __init__(self) -> None:
     ${super().__init__()}]]>
         </code>
-        <description><![CDATA[ct_init]]></description>
+        <description><![CDATA[Initialize an instance]]></description>
     </codetemplate>
     <codetemplate abbreviation="new" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __new__(cls: Type[_T]) -> _T:
     return ${super().__new__(cls)}]]>
         </code>
+        <description><![CDATA[Create a new instance]]></description>
     </codetemplate>
     <codetemplate abbreviation="reduce_ex" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __reduce_ex__(self, protocol: SupportsIndex) -> str | Tuple[Any, ...]:
     return ${super().__reduce_ex__(protocol)}]]>
         </code>
+        <description><![CDATA[Customize pickling for a protocol]]></description>
     </codetemplate>
     <codetemplate abbreviation="sizeof" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __sizeof__(self) -> int:
     return ${super().__sizeof__()}]]>
         </code>
+        <description><![CDATA[Report the object size in bytes]]></description>
     </codetemplate>
     <codetemplate abbreviation="format" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __format__(self, format_spec: str) -> str:
     return ${super().__format__(format_spec)}]]>
         </code>
+        <description><![CDATA[Format an object using a format specifier]]></description>
     </codetemplate>
     <codetemplate abbreviation="asse" uuid="python-7" xml:space="preserve" contexts="python-code">
         <code><![CDATA[assert ${condition}, "${assertmessage}"
-    ${cursor}]]></code><description><![CDATA[ct_asse]]></description>
+    ${cursor}]]></code>
+        <description><![CDATA[Assert a condition with a message]]></description>
     </codetemplate>
     <codetemplate abbreviation="ife" uuid="python-12" xml:space="preserve" contexts="python-code">
         <code><![CDATA[if ${condition}:
@@ -121,22 +134,25 @@ def __class__(self: _T) -> Type[_T]:
 else:
     ${cursor}]]>
         </code>
-        <description><![CDATA[ct_ife]]></description>
+        <description><![CDATA[Choose between two branches]]></description>
     </codetemplate>
     <codetemplate abbreviation="eq" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __eq__(self, o: object) -> bool:
     return ${super().__eq__(o)}]]>
         </code>
+        <description><![CDATA[Define equality]]></description>
     </codetemplate>
     <codetemplate abbreviation="str" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __str__(self) -> str:
     return ${super().__str__()}]]>
         </code>
+        <description><![CDATA[Define the text returned by str()]]></description>
     </codetemplate>
     <codetemplate abbreviation="ne" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __ne__(self, o: object) -> bool:
     return ${super().__ne__(o)}]]>
         </code>
+        <description><![CDATA[Define inequality]]></description>
     </codetemplate>
     <codetemplate abbreviation="try" uuid="python-16" xml:space="preserve" contexts="python-code">
         <code><![CDATA[try:
@@ -145,7 +161,7 @@ except Exception as e:
     print ("Exception: ", e)
     ${cursor}]]>
         </code>
-        <description><![CDATA[ct_try]]></description>
+        <description><![CDATA[Catch and print an exception]]></description>
     </codetemplate>
     <codetemplate abbreviation="trye" uuid="python-10" xml:space="preserve" contexts="python-code">
         <code><![CDATA[try:
@@ -156,7 +172,7 @@ else:
     ${runBlockIfNoExceptionThrown}
     ${cursor}]]>
         </code>
-        <description><![CDATA[ct_trye]]></description>
+        <description><![CDATA[Run extra code if no exception occurs]]></description>
     </codetemplate>
     <codetemplate abbreviation="tryf" uuid="python-11" xml:space="preserve" contexts="python-code">
         <code><![CDATA[try:
@@ -167,19 +183,20 @@ finally:
     ${codeWillRunRegardlessOfException}
     ${cursor}]]>
         </code>
-        <description><![CDATA[ct_tryf]]></description>
+        <description><![CDATA[Run cleanup even if an exception occurs]]></description>
     </codetemplate>
     <codetemplate abbreviation="hash" xml:space="preserve" contexts="python-code">
         <code><![CDATA[def __hash__(self) -> int:
     return ${super().__hash__()}]]>
         </code>
+        <description><![CDATA[Compute a hash value]]></description>
     </codetemplate>
     <codetemplate abbreviation="forin" uuid="python-8" xml:space="preserve" contexts="python-code">
         <code><![CDATA[for ${i} in range(${10}):
     print (${i})
     ${cursor}]]>
         </code>
-        <description><![CDATA[ct_forin]]></description>
+        <description><![CDATA[Loop over a range of numbers]]></description>
     </codetemplate>
     <codetemplate abbreviation="cls" remove="true"/>
     <codetemplate abbreviation="doc" xml:space="preserve" contexts="python-code">
@@ -190,5 +207,6 @@ ${_summary_}
 :raises ${AssertionError}: ${_raise_description_}
 :return ${_type_}: ${_return_description_}
 """]]></code>
+        <description><![CDATA[Document parameters, exceptions and return value]]></description>
     </codetemplate>
 </codetemplates>

@@ -45,9 +45,9 @@ public final class PythonPlatformDialog {
         Dialog dialog;
         boolean closed;
 
-        @NbBundle.Messages({"CTL_PlatformManager=Python Platform Manager", "CTL_PlatformClose=Close",
+        @NbBundle.Messages({"CTL_PlatformManager=Python Interpreters", "CTL_PlatformClose=Close",
             "CTL_PlatformDiscard={0}\nClose without saving the pending edits?",
-            "CTL_PlatformSaveError=Cannot save Python platforms: {0}"})
+            "CTL_PlatformSaveError=Cannot save Python interpreters: {0}"})
         ManagerDialog() {
             JPanel content = new JPanel(new BorderLayout(8, 8));
             content.add(panel, BorderLayout.CENTER);

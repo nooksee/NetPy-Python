@@ -400,7 +400,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
         }
     }//GEN-LAST:event_removePlatformActionPerformed
 
-    @NbBundle.Messages({"CTL_AddPythonPlatform=Add Python Platform", "CTL_AutoDetectPythonPlatforms=Auto Detect"})
+    @NbBundle.Messages({"CTL_AddPythonPlatform=Add Python Interpreter", "CTL_AutoDetectPythonPlatforms=Auto Detect"})
     JFileChooser addPlatformChooser() {
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle(Bundle.CTL_AddPythonPlatform());
@@ -555,9 +555,9 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
     boolean hasLoadFailed() { return loadError != null; }
 
     @NbBundle.Messages({
-        "CTL_PlatformLoading=Python platforms are still loading.",
-        "CTL_PlatformLoadError=Cannot load Python platforms: {0}",
-        "CTL_PlatformNameRequired=Enter a Python platform name.",
+        "CTL_PlatformLoading=Python interpreters are still loading.",
+        "CTL_PlatformLoadError=Cannot load Python interpreters: {0}",
+        "CTL_PlatformNameRequired=Enter a Python interpreter name.",
         "CTL_PlatformEnvInvalid=Enter a unique, non-empty environment variable name and a value.",
         "CTL_PlatformInvalid=Select an executable Python interpreter."
     })

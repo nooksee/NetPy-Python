@@ -17,7 +17,7 @@ import org.openide.util.NbBundle.Messages;
 )
 @ActionReference(path = "Menu/Tools", position = 250)
 
-@Messages("CTL_PythonPlatformAction=Python Platforms")
+@Messages("CTL_PythonPlatformAction=Python Interpreters")
 public final class PythonPlatformAction implements ActionListener {
 
     @Override
