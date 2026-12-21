@@ -1,7 +1,7 @@
 package org.netbeans.modules.python.debugger;
 
 import java.awt.Color;
-import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JTable;
@@ -10,15 +10,12 @@ import javax.swing.UIManager;
 import org.netbeans.api.debugger.Breakpoint;
 import org.netbeans.api.debugger.DebuggerEngine;
 import org.netbeans.api.debugger.DebuggerManager;
-import org.netbeans.api.debugger.Session;
 import org.netbeans.modules.python.debugger.breakpoints.PythonBreakpoint;
 import org.netbeans.modules.python.debugger.pdb.PdbClient;
 import org.openide.text.Annotatable;
 import org.openide.text.Line;
 import org.openide.text.Line.ShowOpenType;
 import org.openide.text.Line.ShowVisibilityType;
-import org.openide.util.Exceptions;
-import org.openide.util.Utilities;
 
 /**
  *
@@ -66,7 +63,9 @@ public class PythonDebuggerUtils {
         currentLine = annotations;
 
         PythonDebugger debugger = getDebugger();
-        debugger.currentLine = line;
+        if (debugger != null) {
+            debugger.currentLine = line;
+        }
 
         showLine(line);
     }
@@ -82,19 +81,20 @@ public class PythonDebuggerUtils {
         }
     }
 
-    public static synchronized void markStacks(List callStacks) {
+    public static synchronized void markStacks(List<PythonDebuggerCallStack> callStacks) {
         unmarkStacks();
         if (callStacks.isEmpty()) {
             return;
         }
-        callStacks.remove(0);//remove the current
         ArrayList<DebuggerAnnotation> stackAnnotations = new ArrayList<>();
-        for (Object callStack : callStacks) {
-            PythonDebuggerCallStack stack = (PythonDebuggerCallStack) callStack;
+        for (PythonDebuggerCallStack stack : callStacks) {
+            if (stack.isCurrent()) {
+                continue;
+            }
 
             Line location = stack.location();
             if (location == null) {
-                return;
+                continue;
             }
             Annotatable[] annotatables = (Annotatable[]) new Annotatable[]{location};
             stackAnnotations.add(new DebuggerAnnotation(
@@ -146,79 +146,53 @@ public class PythonDebuggerUtils {
         return false;
     }
 
-    public static boolean managePdbBreakPoints(PythonBreakpoint pb, String action) {
-        try {
-            Session currentSession = DebuggerManager.getDebuggerManager().getCurrentSession();
-            if (currentSession == null) {
-                return true;
-            }
+    public static CompletableFuture<Boolean> managePdbBreakPoints(PythonBreakpoint point, String action) {
+        PythonDebugger debugger = getDebugger();
+        return changeBreakpoint(debugger == null ? null : debugger.getPdbClient(), point, action);
+    }
 
-            if (!currentSession.getCurrentLanguage().equals(PythonDebugger.PYTHON_DEBUGGER_LANGUAGE)) {
-                return true;
-            }
-            if (pb.getValidity().equals(Breakpoint.VALIDITY.INVALID)) {
-                return true;
-            }
-
-            DebuggerEngine currentEngine = currentSession.getCurrentEngine();
-            PythonDebugger debugger = currentEngine.lookupFirst(null, PythonDebugger.class);
-            PdbClient pdbClient = debugger.getPdbClient();
-            String condition = pb.getCondition();
-
-            switch (action) {
-                case "enable":
-                    Object[] responseE = pdbClient.sendBreakpointsCommand(String
-                            .format("%s %s", "enable", pb.getID()));
-                    boolean validE = (boolean) responseE[0];
-                    if (validE) {
-                        pb.setID((int) responseE[1]);
-                    }
-                    return validE;
-                //dapClient.addBreakpoints(pb);
-                case "disable":
-                    Object[] responseD = pdbClient.sendBreakpointsCommand(String
-                            .format("%s %s", "disable", pb.getID()));
-                    boolean validD = (boolean) responseD[0];
-                    if (validD) {
-                        pb.setID((int) responseD[1]);
-                    }
-                    return validD;
-                //dapClient.removeBreakpoints(pb);
-                case "add":
-                    String command = String.format("%s %s:%s", "break", pb
-                            .getFileObject().getPath(), pb.getLineNumber());
-                    if (condition != null && !condition.trim().isEmpty()) {
-                        command = String.format("%s , %s", command, condition);
-                    }
-                    Object[] responseA = pdbClient.sendBreakpointsCommand(command);
-                    boolean validA = (boolean) responseA[0];
-                    if (validA) {
-                        pb.setID((int) responseA[1]);
-                    }
-                    return validA;
-                //dapClient.addBreakpoints(pb);
-                case "remove":
-                    Object[] responseR = pdbClient.sendBreakpointsCommand(String
-                            .format("%s %s:%s", "clear", pb.getFileObject().getPath(),
-                                    pb.getLineNumber()));
-                    if (Utilities.isWindows()) {
-                        return true;//for no reason on windows there is a blank response for this command
-                    }
-                    boolean validR = (boolean) responseR[0];
-                    if (validR) {
-                        pb.setID((int) responseR[1]);
-                    }
-                    return validR;
-                //dapClient.removeBreakpoints(pb);
-                //case "update":
-                //dapClient.updateBreakpoints(pb);
-                default:
-                    return false;
-            }
-        } catch (IOException ex) {
-            Exceptions.printStackTrace(ex);
+    static CompletableFuture<Boolean> changeBreakpoint(PdbClient client, PythonBreakpoint point, String action) {
+        if (client == null || point.getValidity() == Breakpoint.VALIDITY.INVALID) {
+            return CompletableFuture.completedFuture(true);
         }
-        return false;
+        return client.breakpoint(point, action, command(point, action));
+    }
+
+    private static String command(PythonBreakpoint point, String action) {
+        String location = point.getFilePath() + ":" + point.getLineNumber();
+        String condition = point.getCondition();
+        return switch (action) {
+            case "add" -> "break " + location
+                    + (condition == null || condition.isBlank() ? "" : " , " + condition);
+            case "remove" -> "clear " + location;
+            case "enable", "disable" -> null;
+            default -> throw new IllegalArgumentException(action);
+        };
+    }
+
+    public static void replaceBreakpoint(PythonBreakpoint oldPoint, PythonBreakpoint replacement) {
+        PythonDebugger debugger = getDebugger();
+        PdbClient client = debugger == null ? null : debugger.getPdbClient();
+        DebuggerManager manager = DebuggerManager.getDebuggerManager();
+        if (client == null) {
+            if (oldPoint != null) {
+                manager.removeBreakpoint(oldPoint);
+            }
+            if (replacement != null) {
+                manager.addBreakpoint(replacement);
+            }
+            return;
+        }
+        CompletableFuture<Boolean> add = oldPoint == null
+                ? changeBreakpoint(client, replacement, "add")
+                : client.replace(oldPoint, oldPoint.getValidity() == Breakpoint.VALIDITY.INVALID
+                        ? null : command(oldPoint, "remove"), replacement,
+                        replacement == null ? null : command(replacement, "add"));
+        add.thenAccept(added -> {
+            if (added) {
+                manager.addBreakpoint(replacement);
+            }
+        });
     }
 
     private static PythonDebugger getDebugger() {

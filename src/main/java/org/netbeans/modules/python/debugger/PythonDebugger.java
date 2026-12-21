@@ -7,7 +7,9 @@ import java.util.EventListener;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.netbeans.api.debugger.Breakpoint;
+import org.netbeans.api.debugger.DebuggerEngine;
 import org.netbeans.api.debugger.DebuggerInfo;
+import org.openide.util.RequestProcessor;
 import org.netbeans.api.debugger.DebuggerManager;
 import org.netbeans.api.debugger.Session;
 import org.netbeans.api.progress.ProgressHandle;
@@ -42,10 +44,11 @@ public class PythonDebugger {
     public static final String PYTHON_DEBUGGER_LANGUAGE = "Python";
 
     private final PythonDebuggerProvider engineProvider;
-    static PdbClient pdbClient;
-    //static DAPClient dapClient;
-    static ProgressHandle createHandle;
-    static InputOutput io;
+    private static final RequestProcessor START = new RequestProcessor(PythonDebugger.class);
+    private volatile PdbClient pdbClient;
+    private volatile boolean stopping;
+    private ProgressHandle handle;
+    private InputOutput io;
 
     private final List<StateListener> stateListeners = new CopyOnWriteArrayList<>();
     public volatile Object currentLine;
@@ -61,10 +64,14 @@ public class PythonDebugger {
         "CTL_SessionName=PDB Session"
     })
     public static void startDebugger(Project owner, DataObject dob, boolean singleFile) {
+        START.post(() -> launch(owner, dob, singleFile));
+    }
+
+    private static void launch(Project owner, DataObject dob, boolean singleFile) {
         try {
             List<String> runArgs = PythonRun.getRunArgs(owner, dob, true);
 
-            if (runArgs.isEmpty()) {
+            if (runArgs == null || runArgs.isEmpty()) {
                 return;
             }
             if (PythonUtility.getVersion(runArgs.get(0)).contains("Python 2")) {
@@ -98,12 +105,7 @@ public class PythonDebugger {
 
             DebuggerInfo info = DebuggerInfo.create(PYTHON_DEBUGGER_INFO,
                     new Object[]{new PythonDebuggerName(sessionName)});
-            manager.startDebugging(info);
-
             runArgs.addAll(1, Arrays.asList("-m", "pdb"));
-
-            //String[] command = {"python", "-m", "debugpy",
-            //"--wait-for-client", "--listen", "localhost:5684", "/home/*/NetBeansProjects/PythonProject2/main.py"};
             ProcessBuilder pb = new ProcessBuilder();
             pb.command(runArgs)
                     .directory(owner != null ? FileUtil.toFile(owner.getProjectDirectory())
@@ -111,91 +113,101 @@ public class PythonDebugger {
             PythonUtility.manageRunEnvs(pb);
 
             Process process = pb.redirectErrorStream(true).start();
-            createHandle = ProgressHandle.createHandle(String.format("%s (%s)",
-                    Bundle.CTL_SessionName(), sessionName));
-            createHandle.start();
-            createHandle.suspend("Running");
-
-            io = IOProvider.getDefault().getIO(String.format("%s (%s)",
-                    Bundle.CTL_SessionName(), sessionName), false);
-            io.setInputVisible(true);
-            io.select();
-
-            pdbClient = new PdbClient(process, /*loggingPtyProcessTtyConnector,*/ io);
-
-            IOColorLines.println(io, "[LOG]PythonDebugger: Starting new Debugging Session using PDB...", Color.BLUE);
-            IOColorLines.println(io, "[LOG]This is a Lite wrapper around the built in Python debugger", Color.BLUE);
-            IOColorLines.println(io, "[LOG]Please do not file bugs about this debugger, which is scheduled to be replaced.", Color.BLUE);
-
-            //dapClient = new DAPClient("localhost", 5684);
-            //dapClient.connect();
-            // process first pdb output after start
-            pdbClient.processResponse(pdbClient.getStreamResponse(true));
-
-            // Populate breakpoints in Pdb
-            Breakpoint[] breakpoints = DebuggerManager.getDebuggerManager().getBreakpoints();
-            for (Breakpoint breakpoint : breakpoints) {
-                if (breakpoint instanceof PythonBreakpoint) {
-                    boolean managePdbBreakPoints = PythonDebuggerUtils.managePdbBreakPoints((PythonBreakpoint) breakpoint, "add");
-                    if (!managePdbBreakPoints) {
-                        ((PythonBreakpoint) breakpoint)
-                                .setBreakPointValidity(Breakpoint.VALIDITY.INVALID, "Invalid");
+            PythonDebugger debugger = null;
+            try {
+                DebuggerEngine[] engines = manager.startDebugging(info);
+                if (engines.length == 0) {
+                    return;
+                }
+                debugger = engines[0].lookupFirst(null, PythonDebugger.class);
+                debugger.attach(process, sessionName);
+            } finally {
+                if (debugger == null || debugger.getPdbClient() == null) {
+                    process.destroyForcibly();
+                    if (debugger != null) {
+                        debugger.finish(false);
                     }
                 }
-
             }
-
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
         }
     }
 
+    private void attach(Process process, String sessionName) throws IOException {
+        String name = String.format("%s (%s)", Bundle.CTL_SessionName(), sessionName);
+        handle = ProgressHandle.createHandle(name);
+        handle.start();
+        handle.suspend("Running");
+        io = IOProvider.getDefault().getIO(name, false);
+        io.setInputVisible(true);
+        io.select();
+        IOColorLines.println(io, "[LOG]PythonDebugger: Starting new Debugging Session using PDB...", Color.BLUE);
+        IOColorLines.println(io, "[LOG]This is a Lite wrapper around the built in Python debugger", Color.BLUE);
+        IOColorLines.println(io, "[LOG]Please do not file bugs about this debugger, which is scheduled to be replaced.", Color.BLUE);
+
+        PdbClient client = new PdbClient(process, io, this);
+        client.start();
+        for (Breakpoint breakpoint : DebuggerManager.getDebuggerManager().getBreakpoints()) {
+            if (breakpoint instanceof PythonBreakpoint point) {
+                PythonDebuggerUtils.changeBreakpoint(client, point, "add").thenAccept(added -> {
+                    if (!added) {
+                        point.setBreakPointValidity(Breakpoint.VALIDITY.INVALID, "Invalid");
+                    }
+                });
+            }
+        }
+        pdbClient = client;
+        client.finished().thenAcceptAsync(this::finish, RequestProcessor.getDefault());
+        if (stopping) {
+            client.stop();
+        }
+    }
+
     void kill() {
-        try {
-            // kill thread and process
-            pdbClient.sendCommand("quit");
-            pdbClient.getProcess().destroyForcibly();
-            pdbClient.getReader().close();
-            pdbClient.getWriter().close();
-        } catch (IOException ex) {
-            Exceptions.printStackTrace(ex);
+        stopping = true;
+        PdbClient client = pdbClient;
+        if (client != null) {
+            client.stop();
+        }
+    }
+
+    @NbBundle.Messages("MSG_PdbTimeout=Python debugger stopped because it did not respond.")
+    private void finish(boolean timeout) {
+        currentLine = null;
+        PythonDebuggerUtils.unmarkCurrent();
+        PythonDebuggerUtils.unmarkStacks();
+        if (io != null) {
+            io.closeInputOutput();
+        }
+        if (handle != null) {
+            handle.finish();
         }
         engineProvider.getDestructor().killEngine();
-        io.closeInputOutput();
-        createHandle.finish();
+        if (timeout) {
+            DialogDisplayer.getDefault().notifyLater(new NotifyDescriptor.Message(
+                    Bundle.MSG_PdbTimeout(), NotifyDescriptor.WARNING_MESSAGE));
+        }
     }
 
     public PdbClient getPdbClient() {
         return pdbClient;
     }
-    //void kill() {
-    //// kill thread and process
-    //dapClient.close();
-    //engineProvider.getDestructor().killEngine();
-    //}
-    //    //public DAPClient getPdbClient() {
-    //return dapClient;
-    //}
 
     public Object getCurrentLine() {
         return currentLine;
     }
 
     public boolean isFinished() {
-        return pdbClient.isFinished();
+        return stopping || (pdbClient != null && pdbClient.isFinished());
     }
 
     public boolean isSuspended() {
-        return pdbClient.isSuspended();
+        return pdbClient != null && !isFinished() && pdbClient.isSuspended();
     }
 
-    public List getCallStacks() {
-        try {
-            return pdbClient.sendWhere("where");
-        } catch (IOException ex) {
-            Exceptions.printStackTrace(ex);
-        }
-        return null;
+    public List<PythonDebuggerCallStack> getCallStacks() {
+        return isSuspended() ? pdbClient.getCallStacks() : List.of();
     }
 
     public interface StateListener extends EventListener {
@@ -220,7 +232,7 @@ public class PythonDebugger {
 
     public void fireSessionState() {
         for (StateListener sl : stateListeners) {
-            sl.suspended(true);
+            sl.suspended(isSuspended());
         }
     }
 

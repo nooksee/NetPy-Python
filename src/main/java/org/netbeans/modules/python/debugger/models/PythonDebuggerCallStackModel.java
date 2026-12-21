@@ -2,7 +2,6 @@ package org.netbeans.modules.python.debugger.models;
 
 import java.net.MalformedURLException;
 import java.net.URI;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javax.swing.Action;
@@ -76,17 +75,12 @@ public class PythonDebuggerCallStackModel implements TreeModel, NodeModel, NodeA
     public Object[] getChildren(Object parent, int from, int to)
             throws UnknownTypeException {
         if (parent == ROOT) {
-            List callStacks = debugger.getCallStacks();
-            if (callStacks == null) {
+            List<PythonDebuggerCallStack> frames = debugger.getCallStacks();
+            if (frames.isEmpty()) {
                 return NO_STACK;
             }
-            Collections.reverse(callStacks);
-            PythonDebuggerUtils.markStacks(callStacks);
-            if (!callStacks.isEmpty()) {
-                PythonDebuggerCallStack first = (PythonDebuggerCallStack) callStacks.get(0);
-                first.makeCurrent();
-            }
-            return callStacks.toArray(PythonDebuggerCallStack[]::new);
+            return frames.subList(Math.min(from, frames.size()), Math.min(to, frames.size()))
+                    .toArray(PythonDebuggerCallStack[]::new);
         }
         throw new UnknownTypeException(parent);
     }
@@ -125,7 +119,7 @@ public class PythonDebuggerCallStackModel implements TreeModel, NodeModel, NodeA
     @Override
     public int getChildrenCount(Object node) throws UnknownTypeException {
         if (node == ROOT) {
-            return 1;
+            return Math.max(1, debugger.getCallStacks().size());
         }
         throw new UnknownTypeException(node);
     }
@@ -281,7 +275,7 @@ public class PythonDebuggerCallStackModel implements TreeModel, NodeModel, NodeA
                 String sourceName;
                 try {
                     FileObject file = URLMapper.findFileObject(sourceURI.toURL());
-                    sourceName = file.getPath();
+                    sourceName = file != null ? file.getPath() : sourceURI.toString();
                 } catch (MalformedURLException ex) {
                     sourceName = sourceURI.toString();
                 }

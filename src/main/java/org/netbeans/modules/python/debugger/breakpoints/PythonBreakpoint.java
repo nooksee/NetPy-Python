@@ -42,7 +42,7 @@ public final class PythonBreakpoint extends Breakpoint {
     private final String filePath; // Path of the file to which MI breakpoint is submitted
     private final int lineNumber; // The breakpoint line number
     private volatile String condition;
-    private int iD;
+    private volatile int iD;
     //org.eclipse.lsp4j.debug.Breakpoint dapBreakpoint;
 
     private PythonBreakpoint(FileObject fileObject, String filePath, int lineNumber) {
@@ -161,9 +161,7 @@ public final class PythonBreakpoint extends Breakpoint {
      */
     @Override
     public void disable() {
-        if (enabled.compareAndSet(true, false) && PythonDebuggerUtils.managePdbBreakPoints(this, "disable")) {
-            firePropertyChange(PROP_ENABLED, Boolean.TRUE, Boolean.FALSE);
-        }
+        setEnabled(false);
     }
 
     /**
@@ -171,8 +169,21 @@ public final class PythonBreakpoint extends Breakpoint {
      */
     @Override
     public void enable() {
-        if (enabled.compareAndSet(false, true) && PythonDebuggerUtils.managePdbBreakPoints(this, "enable")) {
-            firePropertyChange(PROP_ENABLED, Boolean.FALSE, Boolean.TRUE);
+        setEnabled(true);
+    }
+
+    void disableLocally() {
+        enabled.set(false);
+    }
+
+    private void setEnabled(boolean value) {
+        if (enabled.get() != value) {
+            PythonDebuggerUtils.managePdbBreakPoints(this, value ? "enable" : "disable")
+                    .thenAccept(success -> {
+                        if (success && enabled.compareAndSet(!value, value)) {
+                            firePropertyChange(PROP_ENABLED, !value, value);
+                        }
+                    });
         }
     }
 

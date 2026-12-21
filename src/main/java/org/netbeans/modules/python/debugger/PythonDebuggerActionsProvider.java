@@ -1,6 +1,6 @@
 package org.netbeans.modules.python.debugger;
 
-import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
@@ -10,8 +10,6 @@ import org.netbeans.modules.python.debugger.pdb.PdbClient;
 import org.netbeans.spi.debugger.ActionsProvider;
 import org.netbeans.spi.debugger.ActionsProviderSupport;
 import org.netbeans.spi.debugger.ContextProvider;
-import org.openide.util.Exceptions;
-import org.openide.util.RequestProcessor;
 
 /**
  *
@@ -33,13 +31,6 @@ public class PythonDebuggerActionsProvider extends ActionsProviderSupport {
 
     private final PythonDebugger debugger;
 
-    /**
-     * The ReqeustProcessor used by action performers.
-     */
-    private static RequestProcessor actionsRequestProcessor;
-    private static RequestProcessor killRequestProcessor;
-
-    static PdbClient pdbClient;
 
     public PythonDebuggerActionsProvider(ContextProvider contextProvider) {
         //if we not enable the actions, our debugger will show them as greyed
@@ -81,57 +72,37 @@ public class PythonDebuggerActionsProvider extends ActionsProviderSupport {
      */
     @Override
     public void doAction(Object action) {
-        pdbClient = debugger.getPdbClient();
-        PythonDebuggerUtils.unmarkCurrent();
-        PythonDebuggerUtils.unmarkStacks();
-        try {
-            if (action.equals(ActionsManager.ACTION_KILL)) {
-                debugger.kill();
-            } else if (action.equals(ActionsManager.ACTION_RESTART)) {
-                pdbClient.sendCommandAndProcessResponse("restart");
+        perform(action);
+    }
+
+    private CompletableFuture<Void> perform(Object action) {
+        PdbClient client = debugger.getPdbClient();
+        if (action.equals(ActionsManager.ACTION_KILL)) {
+            debugger.kill();
+        } else if (client != null) {
+            if (action.equals(ActionsManager.ACTION_RESTART)) {
+                return client.resume("restart");
             } else if (action.equals(ActionsManager.ACTION_CONTINUE)) {
-                pdbClient.sendCommandAndProcessResponse("continue");
+                return client.resume("continue");
             } else if (action.equals(ActionsManager.ACTION_STEP_OVER)) {
-                pdbClient.sendCommandAndProcessResponse("next");
+                return client.resume("next");
             } else if (action.equals(ActionsManager.ACTION_STEP_INTO)) {
-                pdbClient.sendCommandAndProcessResponse("step");
+                return client.resume("step");
             } else if (action.equals(ActionsManager.ACTION_STEP_OUT)) {
-                pdbClient.sendCommandAndProcessResponse("return");
+                return client.resume("return");
             }
-        } catch (IOException ex) {
-            Exceptions.printStackTrace(ex);
         }
+        return CompletableFuture.completedFuture(null);
     }
 
     @Override
     public void postAction(final Object action, final Runnable actionPerformedNotifier) {
-        if (action == ActionsManager.ACTION_KILL) {
-            synchronized (PythonDebugger.class) {
-                if (killRequestProcessor == null) {
-                    killRequestProcessor = new RequestProcessor("PYthon debugger finish RP", 1);
-                }
-            }
-            killRequestProcessor.post(() -> {
-                try {
-                    doAction(action);
-                } finally {
-                    actionPerformedNotifier.run();
-                }
-            });
-            return;
-        }
         setDebugActionsEnabled(false);
-        synchronized (PythonDebugger.class) {
-            if (actionsRequestProcessor == null) {
-                actionsRequestProcessor = new RequestProcessor("PYthon debugger actions RP", 1);
-            }
-        }
-        actionsRequestProcessor.post(() -> {
+        perform(action).whenComplete((result, failure) -> {
             try {
-                doAction(action);
-            } finally {
                 actionPerformedNotifier.run();
-                setDebugActionsEnabled(true);
+            } finally {
+                setDebugActionsEnabled(!debugger.isFinished());
             }
         });
     }

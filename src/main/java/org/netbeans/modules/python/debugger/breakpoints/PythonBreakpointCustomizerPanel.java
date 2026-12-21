@@ -26,7 +26,6 @@ import org.openide.loaders.DataObject;
 import org.openide.loaders.DataObjectNotFoundException;
 import org.openide.text.Line;
 import org.openide.util.HelpCtx;
-import org.openide.util.RequestProcessor;
 import org.openide.util.Utilities;
 
 /**
@@ -39,7 +38,6 @@ public class PythonBreakpointCustomizerPanel extends javax.swing.JPanel
     private static final Logger LOG = Logger.getLogger(PythonBreakpointCustomizerPanel.class.getName());
 
     private static final int MAX_SAVED_CONDITIONS = 10;
-    private static final RequestProcessor RP = new RequestProcessor(PythonBreakpointCustomizerPanel.class);
     private static final String[] PYTHON_MIME_TYPES = new String[]{PythonUtility.PYTHON_MIME_TYPE};
     private static final Set<String> PYTHON_MIME_TYPES_SET = new HashSet<>(Arrays.asList(PYTHON_MIME_TYPES));
 
@@ -158,9 +156,6 @@ public class PythonBreakpointCustomizerPanel extends javax.swing.JPanel
         return controller;
     }
 
-    protected RequestProcessor getUpdateRP() {
-        return RP;
-    }
 
     /**
      * This method is called from within the constructor to initialize the form.
@@ -298,25 +293,19 @@ public class PythonBreakpointCustomizerPanel extends javax.swing.JPanel
             if (line == null) {
                 return false;
             }
-            if (lb != null) {
-                updateBreakpoint(lb, line);
-            } else {
-                lb = PythonBreakpoint.create(line);
+            PythonBreakpoint replacement = PythonBreakpoint.create(line);
+            setCondition(replacement);
+            if (!createBreakpoint && lb != null && !lb.isEnabled()) {
+                replacement.disableLocally();
             }
-            setCondition(lb);
-            if (createBreakpoint) {
-                boolean managePdbBreakPoints = PythonDebuggerUtils.managePdbBreakPoints(lb, "add");
-                if (managePdbBreakPoints) {
-                    DebuggerManager.getDebuggerManager().addBreakpoint(lb);
-                }
-            }
+            PythonDebuggerUtils.replaceBreakpoint(createBreakpoint ? null : lb, replacement);
             return true;
         }
 
         private void setCondition(PythonBreakpoint lb1) {
             String condition = null;
             if (conditionCheckBox.isSelected()) {
-                condition = conditionComboBox.getSelectedItem().toString().trim();
+                condition = java.util.Objects.toString(conditionComboBox.getEditor().getItem(), "").trim();
             }
             if (condition != null && !condition.isEmpty()) {
                 lb1.setCondition(condition);
@@ -326,22 +315,6 @@ public class PythonBreakpointCustomizerPanel extends javax.swing.JPanel
             }
         }
 
-        private void updateBreakpoint(PythonBreakpoint lb, final Line line) {
-            getUpdateRP().post(() -> {
-                //                    lb.setLineHandler(JSUtils.createLineHandler(line));
-                boolean managePdbBreak = PythonDebuggerUtils.managePdbBreakPoints(lb, "remove");
-                if (managePdbBreak) {
-                    DebuggerManager.getDebuggerManager().removeBreakpoint(lb);
-                }
-                PythonBreakpoint create = PythonBreakpoint.create(line);
-                setCondition(create);
-                boolean managePdbBreakPoints = PythonDebuggerUtils.managePdbBreakPoints(create, "add");
-                if (managePdbBreakPoints) {
-                    DebuggerManager.getDebuggerManager().addBreakpoint(create);
-
-                }
-            });
-        }
 
         @Override
         public boolean cancel() {

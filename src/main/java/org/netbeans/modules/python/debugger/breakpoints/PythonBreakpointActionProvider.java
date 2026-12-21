@@ -67,22 +67,14 @@ public class PythonBreakpointActionProvider extends ActionsProviderSupport
             if (breakpoints[i] instanceof PythonBreakpoint) {
                 PythonBreakpoint pb = (PythonBreakpoint) breakpoints[i];
                 if (fo.equals(pb.getFileObject()) && pb.getLineNumber() == lineNumber) {
-                    boolean managePdbBreakPoints = PythonDebuggerUtils.managePdbBreakPoints(pb, "remove");
-                    if (managePdbBreakPoints) {
-                        DebuggerManager.getDebuggerManager().removeBreakpoint(pb);
-                    }
+                    PythonDebuggerUtils.replaceBreakpoint(pb, null);
                     break;
                 }
             }
         }
         if (i == k) {
             PythonBreakpoint create = PythonBreakpoint.create(line);
-            boolean managePdbBreakPoints = PythonDebuggerUtils.managePdbBreakPoints(create, "add");
-            if (managePdbBreakPoints) {
-                DebuggerManager.getDebuggerManager().addBreakpoint(
-                        create
-                );
-            }
+            PythonDebuggerUtils.replaceBreakpoint(null, create);
 
         }
     }

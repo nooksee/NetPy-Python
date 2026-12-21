@@ -81,30 +81,14 @@ public class PythonDebuggerToolTip extends Annotation implements Runnable {
             return;
         }
         PythonDebugger d = currentEngine.lookupFirst(null, PythonDebugger.class);
-        if (d == null /*|| (frame = d.getCurrentFrame()) == null*/) {
+        if (d == null || !d.isSuspended() || expression.contains("\n") || expression.contains("\r")) {
             return;
         }
-        try {
-
-            String command = String.format("%s %s ;; %s", "whatis", expression, expression);
-            String value = d.getPdbClient().sendCommandAndGetResponse(command);
-
-            if (/*!value.equals(expression)*/!value.isEmpty()) {
-                String toolTipText;
-                //String type = d.getPdbClient().sendCommandAndGetResponse(String.format("%s %s", "whatis", value));
-                //if (!type.isEmpty()) {
-                //toolTipText = expression + " = (" + type + ") " + value;
-                //} else {
-                //toolTipText = expression + " = " + value;
-                //}
-                toolTipText = expression + " = " + value;
-                firePropertyChange(PROP_SHORT_DESCRIPTION, null, toolTipText);
+        d.getPdbClient().evaluate(expression).thenAccept(value -> {
+            if (!value.isEmpty() && d.isSuspended()) {
+                firePropertyChange(PROP_SHORT_DESCRIPTION, null, expression + " = " + value);
             }
-
-        } catch (IOException e) {
-
-        }
-
+        });
     }
 
     @Override
