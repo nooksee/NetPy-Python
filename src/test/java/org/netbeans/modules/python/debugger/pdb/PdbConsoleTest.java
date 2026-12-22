@@ -181,8 +181,8 @@ public class PdbConsoleTest {
                 session.await(() -> session.received().contains("42\n(Pdb) "));
                 session.send("");
             }
-            session.await(() -> session.received().contains("withheld") || session.client.isFinished()
-                    || session.commands().size() >= (repeat ? 2 : 1));
+            // The child emits this only after reading the command whose reply it withholds.
+            session.await(() -> session.received().contains("withheld\n"));
             session.send("hello");
             var queued = session.client.evaluate("7*6");
             assertTrue(session.client.finished().get(13, TimeUnit.SECONDS));

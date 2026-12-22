@@ -1,6 +1,12 @@
 package org.netbeans.modules.python.testrunner;
 
 import java.awt.event.ActionListener;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.prefs.AbstractPreferences;
@@ -8,6 +14,9 @@ import java.util.prefs.Preferences;
 import java.util.prefs.PreferencesFactory;
 import javax.swing.Icon;
 import javax.swing.JComponent;
+import org.junit.rules.TestRule;
+import org.junit.runner.Description;
+import org.junit.runners.model.Statement;
 import org.openide.awt.Notification;
 import org.openide.awt.NotificationDisplayer;
 import org.openide.cookies.LineCookie;
@@ -30,6 +39,63 @@ public class TestRuntime {
     static final Map<FileObject, LineCookie> COOKIES = new java.util.concurrent.ConcurrentHashMap<>();
     static FileObject openedFile;
     static int openedLine;
+
+    public static class IsolatedServices implements TestRule {
+        @Override public Statement apply(Statement statement, Description description) {
+            return new Statement() {
+                @Override public void evaluate() throws Throwable {
+                    String[] keys = {"java.util.prefs.PreferencesFactory", "netbeans.user",
+                        "netbeans.cachedir", "netbeans.python.lsp.dir"};
+                    String[] previous = Arrays.stream(keys).map(System::getProperty).toArray(String[]::new);
+                    Throwable[] failure = new Throwable[1];
+                    try {
+                        System.setProperty(keys[0], ForbiddenRoots.class.getName());
+                        Path user = privateRoot().resolve("user");
+                        System.setProperty(keys[1], user.toString());
+                        System.setProperty(keys[2], user.resolve("var/cache").toString());
+                        System.clearProperty(keys[3]);
+                        Lookups.executeWith(new FixtureLookup(), () -> {
+                            try { statement.evaluate(); } catch (Throwable ex) { failure[0] = ex; }
+                        });
+                        if (failure[0] != null) { throw failure[0]; }
+                    } finally {
+                        for (int i = 0; i < keys.length; i++) {
+                            if (previous[i] == null) { System.clearProperty(keys[i]); }
+                            else { System.setProperty(keys[i], previous[i]); }
+                        }
+                    }
+                }
+            };
+        }
+
+        static Path privateRoot() {
+            // PythonUtility caches its user paths on first use, whichever test class runs first.
+            return RuntimePaths.ROOT;
+        }
+    }
+
+    private static class RuntimePaths {
+        static final Path ROOT = createRoot();
+
+        private static Path createRoot() {
+            try {
+                Path root = Files.createTempDirectory("netpy-test-runtime-");
+                Files.createDirectory(root.resolve("user"));
+                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                    try (var paths = Files.walk(root)) {
+                        for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                            Files.delete(path);
+                        }
+                    } catch (IOException ex) {
+                        throw new UncheckedIOException(ex);
+                    }
+                }, "netpy-test-runtime-cleanup"));
+                return root;
+            } catch (IOException ex) {
+                throw new UncheckedIOException(ex);
+            }
+        }
+    }
 
     public static class FixtureLookup extends ProxyLookup {
         public FixtureLookup() {

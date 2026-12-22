@@ -10,7 +10,6 @@ import javax.swing.SwingUtilities;
 import org.junit.Test;
 import org.junit.Rule;
 import org.junit.rules.TestRule;
-import org.junit.runners.model.Statement;
 import org.netbeans.api.project.Project;
 import org.netbeans.modules.gsf.testrunner.api.Status;
 import org.netbeans.modules.gsf.testrunner.api.TestSession;
@@ -23,6 +22,7 @@ import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
 import org.openide.loaders.MultiDataObject;
 import org.openide.loaders.MultiFileLoader;
+import org.openide.modules.Places;
 import org.openide.text.Line;
 import org.openide.util.Lookup;
 import org.openide.util.NbPreferences;
@@ -30,23 +30,20 @@ import org.openide.util.lookup.Lookups;
 import static org.junit.Assert.*;
 
 public class PythonUnittestResultsTest {
-    @Rule public final TestRule syntheticServices = (statement, description) -> new Statement() {
-        @Override public void evaluate() throws Throwable {
-            String property = "java.util.prefs.PreferencesFactory";
-            String previous = System.getProperty(property);
-            System.setProperty(property, TestRuntime.ForbiddenRoots.class.getName());
-            Throwable[] failure = new Throwable[1];
-            try {
-                Lookups.executeWith(new TestRuntime.FixtureLookup(), () -> {
-                    try { statement.evaluate(); } catch (Throwable ex) { failure[0] = ex; }
-                });
-                if (failure[0] != null) { throw failure[0]; }
-            } finally {
-                if (previous == null) { System.clearProperty(property); }
-                else { System.setProperty(property, previous); }
-            }
-        }
-    };
+    @Rule public final TestRule syntheticServices = new TestRuntime.IsolatedServices();
+
+    @Test public void netBeansUserAndCacheBelongToTheFixture() throws IOException {
+        Path root = TestRuntime.IsolatedServices.privateRoot();
+        Path user = root.resolve("user");
+        Path cache = user.resolve("var/cache");
+        assertEquals(user, Places.getUserDirectory().toPath());
+        assertEquals(cache, Places.getCacheDirectory().toPath());
+        assertEquals(user.resolve(".pythonlsp"), PythonUtility.PYLSP_USER_DIR.toPath());
+        assertEquals(PythonUtility.PYLSP_USER_DIR, PythonUtility.PYLSP_VENV_DIR);
+        Path marker = Places.getCacheSubfile("fixture-check").toPath();
+        assertEquals(cache.resolve("fixture-check"), marker);
+        Files.writeString(marker, "private test cache");
+    }
 
     static Project project() {
         return new Project() {
