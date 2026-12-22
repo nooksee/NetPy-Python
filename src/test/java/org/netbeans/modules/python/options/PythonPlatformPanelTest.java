@@ -6,7 +6,9 @@ import java.lang.reflect.Field;
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JTabbedPane;
+import javax.swing.JTable;
 import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableModel;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TestRule;
@@ -88,6 +90,37 @@ public class PythonPlatformPanelTest {
                 JTabbedPane tabs = (JTabbedPane) field(panel, "infoTabbedPane");
                 assertEquals(3, tabs.getTabCount());
                 assertEquals("Main", tabs.getTitleAt(0));
+            } catch (Throwable ex) { failure[0] = ex; }
+            finally { panel.RP.shutdown(); }
+        });
+        if (failure[0] != null) { throw new AssertionError(failure[0]); }
+    }
+
+    @Test public void blankDraftAndEmptyValueAreValidButMissingAndDuplicateNamesAreNot() throws Exception {
+        Throwable[] failure = {null};
+        SwingUtilities.invokeAndWait(() -> {
+            PythonPlatformPanel panel = new PythonPlatformPanel(new PythonPlatformOptionsPanelController());
+            try {
+                Field loaded = PythonPlatformPanel.class.getDeclaredField("loaded");
+                loaded.setAccessible(true);
+                loaded.setBoolean(panel, true);
+                Component help = field(panel, "emptyVariables");
+                JTable table = (JTable) field(panel, "userEnvsTable");
+                DefaultTableModel rows = (DefaultTableModel) table.getModel();
+                assertTrue(help.isVisible());
+                rows.addRow(new Object[]{"", ""});
+                assertFalse(help.isVisible());
+                assertTrue(panel.valid());
+                rows.addRow(new Object[]{"EMPTY", ""});
+                assertTrue(panel.valid());
+                table.moveColumn(0, 1);
+                assertTrue(panel.valid());
+                rows.setValueAt("orphan value", 0, 1);
+                assertFalse(panel.valid());
+                rows.setValueAt(" EMPTY ", 0, 0);
+                assertFalse(panel.valid());
+                rows.setRowCount(0);
+                assertTrue(help.isVisible());
             } catch (Throwable ex) { failure[0] = ex; }
             finally { panel.RP.shutdown(); }
         });

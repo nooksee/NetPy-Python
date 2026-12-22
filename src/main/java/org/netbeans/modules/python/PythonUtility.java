@@ -441,7 +441,7 @@ public class PythonUtility {
     public static void writeMissingFiles(ClassLoader cl) throws IOException {
         PythonFiles.Content plugin = name -> IOUtils.resourceToString("org/netbeans/modules/python/" + name,
                 StandardCharsets.UTF_8, cl);
-        PythonFiles.writeMissing(PYLSP_USER_DIR.toPath(), PythonFiles.USER_FILES, plugin);
+        PythonFiles.writeUserFiles(PYLSP_USER_DIR.toPath(), plugin);
         PythonFiles.writeMissing(PYLSP_VENV_DIR.toPath(), PythonFiles.SERVER_FILES, plugin);
     }
 
@@ -529,12 +529,8 @@ public class PythonUtility {
         return jsonObject.toMap();
     }
 
-    public static void insertUserEnvs(String toString) {
-        try {
-            Files.writeString(getPathFile().toPath(), toString);
-        } catch (IOException ex) {
-            Exceptions.printStackTrace(ex);
-        }
+    public static void insertUserEnvs(String toString) throws IOException {
+        Files.writeString(getPathFile().toPath(), toString);
     }
 
     public static ExecutionDescriptor getExecutorDescriptor(ExecutionDescriptor.LineConvertorFactory convertorFactory,

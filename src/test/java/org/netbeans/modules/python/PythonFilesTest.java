@@ -55,4 +55,21 @@ public class PythonFilesTest {
         assertEquals("plugin settings.json", Files.readString(folder.resolve("settings.json")));
         assertTrue(Files.exists(folder.resolve("envs.json")));
     }
+
+    @Test
+    public void newStoreGetsOneRemovableDefaultAndAnOldStoreIsNotSeeded() throws IOException {
+        Path folder = tmp.getRoot().toPath().resolve(".pythonlsp");
+        Path envs = folder.resolve("envs.json");
+        PythonFiles.Content defaults = name -> name.equals("envs.json") ? "{}" : "plugin " + name;
+        assertEquals(PythonFiles.USER_FILES, PythonFiles.writeUserFiles(folder, defaults));
+        assertEquals("{\"PYTHONUNBUFFERED\":\"1\"}", Files.readString(envs));
+        for (String retained : List.of("{}", " { \"PYTHONUNBUFFERED\":\"0\", \"EMPTY\":\"\" }\n")) {
+            Files.writeString(envs, retained);
+            assertEquals(List.of(), PythonFiles.writeUserFiles(folder, defaults));
+            assertEquals(retained, Files.readString(envs));
+        }
+        Files.delete(envs);
+        assertEquals(List.of("envs.json"), PythonFiles.writeUserFiles(folder, defaults));
+        assertEquals("{}", Files.readString(envs));
+    }
 }

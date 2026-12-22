@@ -3,6 +3,7 @@ package org.netbeans.modules.python;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -48,6 +49,13 @@ final class PythonFiles {
     interface Content {
 
         String of(String name) throws IOException;
+    }
+
+    /** Seed unbuffered Run output only when the user store itself is new. */
+    static List<String> writeUserFiles(Path folder, Content content) throws IOException {
+        boolean fresh = Files.notExists(folder, LinkOption.NOFOLLOW_LINKS);
+        return writeMissing(folder, USER_FILES, name -> fresh && "envs.json".equals(name)
+                ? "{\"PYTHONUNBUFFERED\":\"1\"}" : content.of(name));
     }
 
     /**

@@ -1,13 +1,22 @@
 package org.netbeans.modules.python.options;
 
+import java.awt.Color;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import javax.swing.AbstractAction;
+import javax.swing.DefaultCellEditor;
 import javax.swing.DefaultListModel;
 import javax.swing.JFileChooser;
+import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.event.TableModelEvent;
@@ -27,9 +36,11 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
     private final PythonPlatformOptionsPanelController controller;
     private boolean loaded;
     private String loadError;
+    private Map<?, ?> loadedVariables = Map.of();
 
     RequestProcessor RP = new RequestProcessor(this.getClass().getName(), 1);
 
+    @NbBundle.Messages("CTL_EmptyVariables=Add a variable by entering its name and value.")
     PythonPlatformPanel(PythonPlatformOptionsPanelController controller) {
         this.controller = controller;
         initComponents();
@@ -50,7 +61,28 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
             }
         });
         platformList.setCellRenderer(new PythonPlatformListRenderer());
+        emptyVariables.setText(Bundle.CTL_EmptyVariables());
+        emptyVariables.setLabelFor(userEnvsTable);
+        Color hintColor = UIManager.getColor("Label.disabledForeground");
+        emptyVariables.setForeground(hintColor == null ? Color.GRAY : hintColor);
+        JTextField name = new JTextField();
+        name.setFocusTraversalKeysEnabled(false);
+        DefaultCellEditor nameEditor = new DefaultCellEditor(name) {
+            @Override public Object getCellEditorValue() {
+                return name.getText().trim();
+            }
+        };
+        name.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0), "editVariableValue");
+        name.getActionMap().put("editVariableValue", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) {
+                int row = userEnvsTable.getEditingRow();
+                if (row >= 0 && nameEditor.stopCellEditing()) { editVariable(row, 1); }
+            }
+        });
+        userEnvsTable.getColumnModel().getColumn(0).setCellEditor(nameEditor);
+        userEnvsTable.putClientProperty("terminateEditOnFocusLost", true);
         userEnvsTable.getModel().addTableModelListener((TableModelEvent tme) -> {
+            emptyVariables.setVisible(userEnvsTable.getRowCount() == 0);
             controller.changed();
         });
         //  listen to changes in form fields and call controller.changed()
@@ -84,6 +116,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
         userEnvsPanel = new javax.swing.JPanel();
         userEnvsScrollPane = new javax.swing.JScrollPane();
         userEnvsTable = new javax.swing.JTable();
+        emptyVariables = new javax.swing.JLabel();
         sysCheckBox = new javax.swing.JCheckBox();
         addVariableButton = new javax.swing.JButton();
         deleteButton = new javax.swing.JButton();
@@ -238,6 +271,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
                 .addContainerGap()
                 .addGroup(userEnvsPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(userEnvsScrollPane)
+                    .addComponent(emptyVariables)
                     .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, userEnvsPanelLayout.createSequentialGroup()
                         .addComponent(sysCheckBox)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 136, Short.MAX_VALUE)
@@ -251,6 +285,8 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
             .addGroup(userEnvsPanelLayout.createSequentialGroup()
                 .addContainerGap()
                 .addComponent(userEnvsScrollPane, javax.swing.GroupLayout.DEFAULT_SIZE, 215, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(emptyVariables)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(userEnvsPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(sysCheckBox)
@@ -463,9 +499,20 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
     }//GEN-LAST:event_makePlatformDefaultActionPerformed
 
     private void addVariableButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_addVariableButtonActionPerformed
-        ((DefaultTableModel) userEnvsTable.getModel()).addRow(new Object[]{"", ""});
-        controller.changed();
+        if (userEnvsTable.isEditing() && !userEnvsTable.getCellEditor().stopCellEditing()) { return; }
+        DefaultTableModel model = (DefaultTableModel) userEnvsTable.getModel();
+        model.addRow(new Object[]{"", ""});
+        editVariable(model.getRowCount() - 1, 0);
     }//GEN-LAST:event_addVariableButtonActionPerformed
+
+    private void editVariable(int row, int modelColumn) {
+        int column = userEnvsTable.convertColumnIndexToView(modelColumn);
+        userEnvsTable.changeSelection(row, column, false, false);
+        userEnvsTable.scrollRectToVisible(userEnvsTable.getCellRect(row, column, true));
+        if (userEnvsTable.editCellAt(row, column)) {
+            userEnvsTable.getEditorComponent().requestFocusInWindow();
+        }
+    }
 
     private void deleteButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_deleteButtonActionPerformed
         if (userEnvsTable.getSelectedRow() != -1) {
@@ -507,6 +554,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
                     ((DefaultTableModel) userEnvsTable.getModel()).setRowCount(0);
                     envs.forEach((key, value) -> ((DefaultTableModel) sysEnvsTable.getModel()).addRow(new Object[]{key, value}));
                     userEnvs.forEach((key, value) -> ((DefaultTableModel) userEnvsTable.getModel()).addRow(new Object[]{key, value}));
+                    loadedVariables = userEnvs;
                     sysCheckBox.setSelected(NbPreferences.root().getBoolean("sysEnv", true));
                     loaded = true;
                     setEditingEnabled(this, true);
@@ -532,15 +580,22 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
         }
         if (controller.isChanged()) {
             NbPreferences.root().putBoolean("sysEnv", sysCheckBox.isSelected());
-            HashMap<String, String> hashMap = new HashMap<>();
-            for (int i = 0; i < userEnvsTable.getRowCount(); i++) {
-                Object key = userEnvsTable.getValueAt(i, 0);
-                Object value = userEnvsTable.getValueAt(i, 1);
-                hashMap.put(key.toString().trim(), value.toString().trim());
-
+            DefaultTableModel model = (DefaultTableModel) userEnvsTable.getModel();
+            for (int i = model.getRowCount() - 1; i >= 0; i--) {
+                if (isBlankVariable(model.getValueAt(i, 0), model.getValueAt(i, 1))) { model.removeRow(i); }
             }
-            PythonUtility.insertUserEnvs(new JSONObject(hashMap).toString());
-
+            Map<String, Object> variables = new HashMap<>();
+            for (int i = 0; i < model.getRowCount(); i++) {
+                variables.put(model.getValueAt(i, 0).toString(), model.getValueAt(i, 1));
+            }
+            if (!variables.equals(loadedVariables)) {
+                try {
+                    PythonUtility.insertUserEnvs(new JSONObject(variables).toString());
+                } catch (IOException ex) {
+                    throw new UncheckedIOException(ex);
+                }
+                loadedVariables = variables;
+            }
         }
         controller.loaded();
     }
@@ -568,14 +623,21 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
             return Bundle.CTL_PlatformNameRequired();
         }
         java.util.Set<String> names = new java.util.HashSet<>();
-        for (int i = 0; i < userEnvsTable.getRowCount(); i++) {
-            Object key = userEnvsTable.getValueAt(i, 0);
-            Object value = userEnvsTable.getValueAt(i, 1);
+        var model = userEnvsTable.getModel();
+        for (int i = 0; i < model.getRowCount(); i++) {
+            Object key = model.getValueAt(i, 0);
+            Object value = model.getValueAt(i, 1);
+            if (isBlankVariable(key, value)) { continue; }
             if (key == null || key.toString().trim().isEmpty() || value == null || !names.add(key.toString().trim())) {
                 return Bundle.CTL_PlatformEnvInvalid();
             }
         }
         return null;
+    }
+
+    private static boolean isBlankVariable(Object key, Object value) {
+        return key instanceof String name && name.trim().isEmpty()
+                && value instanceof String text && text.trim().isEmpty();
     }
 
     void addPlatform(String path) {
@@ -610,6 +672,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
     private javax.swing.JButton addVariableButton;
     private javax.swing.JTextField command;
     private javax.swing.JButton deleteButton;
+    private javax.swing.JLabel emptyVariables;
     private javax.swing.JPanel envsPanel;
     private javax.swing.JSplitPane envsSplitPane;
     private javax.swing.JTabbedPane infoTabbedPane;

@@ -337,6 +337,7 @@
                               <EmptySpace max="-2" attributes="0"/>
                               <Group type="103" groupAlignment="0" attributes="0">
                                   <Component id="userEnvsScrollPane" max="32767" attributes="0"/>
+                                  <Component id="emptyVariables" min="-2" max="-2" attributes="0"/>
                                   <Group type="102" alignment="1" attributes="0">
                                       <Component id="sysCheckBox" min="-2" max="-2" attributes="0"/>
                                       <EmptySpace pref="136" max="32767" attributes="0"/>
@@ -355,6 +356,8 @@
                               <EmptySpace min="-2" max="-2" attributes="0"/>
                               <Component id="userEnvsScrollPane" pref="215" max="32767" attributes="0"/>
                               <EmptySpace min="-2" max="-2" attributes="0"/>
+                              <Component id="emptyVariables" min="-2" max="-2" attributes="0"/>
+                              <EmptySpace min="-2" max="-2" attributes="0"/>
                               <Group type="103" groupAlignment="3" attributes="0">
                                   <Component id="sysCheckBox" alignment="3" min="-2" max="-2" attributes="0"/>
                                   <Component id="deleteButton" alignment="3" min="-2" max="-2" attributes="0"/>
@@ -366,6 +369,7 @@
                     </DimensionLayout>
                   </Layout>
                   <SubComponents>
+                    <Component class="javax.swing.JLabel" name="emptyVariables"/>
                     <Container class="javax.swing.JScrollPane" name="userEnvsScrollPane">
                       <AuxValues>
                         <AuxValue name="autoScrollPane" type="java.lang.Boolean" value="true"/>
