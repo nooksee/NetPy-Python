@@ -48,6 +48,8 @@
         value = {
             "OptionsCategory_Name_PythonOptions=Python",
             "OptionsCategory_Keywords_PythonOptions=Python",
+            "OptionsExport_LanguageTools=Formatter, linters and language server",
+            "OptionsExport_InterpretersAndVariables=Interpreters and variables",
             "Python_file=Python File",
             "Python_file_1=Empty Python File",
             "Python_Unittest_file=Python Unit Test File",
