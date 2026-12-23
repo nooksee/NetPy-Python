@@ -97,7 +97,7 @@ public class PythonProject implements Project {
                 new PythonProjectCopyOperation(),
                 new PythonProjectDeleteOperation(this),
                 new PythonSources(this),
-                new PythonSharabilityQuery(),
+                new PythonSharabilityQuery(projectDir.toURI()),
                 new PythonCodeCoverageProvider(this),
                 new PythonProjectStateHandler(state),
                 new PythonProjectProblemProvider(this),}
