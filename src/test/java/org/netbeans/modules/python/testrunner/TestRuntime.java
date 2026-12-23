@@ -1,6 +1,10 @@
 package org.netbeans.modules.python.testrunner;
 
 import java.awt.event.ActionListener;
+import java.awt.AWTEvent;
+import java.awt.EventQueue;
+import java.awt.Toolkit;
+import java.beans.PropertyChangeListener;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -17,6 +21,9 @@ import javax.swing.JComponent;
 import org.junit.rules.TestRule;
 import org.junit.runner.Description;
 import org.junit.runners.model.Statement;
+import org.netbeans.api.project.Project;
+import org.netbeans.api.project.ProjectInformation;
+import org.netbeans.spi.project.ProjectInformationProvider;
 import org.openide.awt.Notification;
 import org.openide.awt.NotificationDisplayer;
 import org.openide.cookies.LineCookie;
@@ -41,6 +48,22 @@ public class TestRuntime {
     static int openedLine;
 
     public static class IsolatedServices implements TestRule {
+        private final boolean checkAwt;
+        private final java.util.List<Project> projects = new java.util.ArrayList<>();
+
+        public IsolatedServices() {
+            this(false);
+        }
+
+        IsolatedServices(boolean checkAwt) {
+            this.checkAwt = checkAwt;
+        }
+
+        Project keepProject(Project project) {
+            projects.add(project);
+            return project;
+        }
+
         @Override public Statement apply(Statement statement, Description description) {
             return new Statement() {
                 @Override public void evaluate() throws Throwable {
@@ -54,8 +77,27 @@ public class TestRuntime {
                         System.setProperty(keys[1], user.toString());
                         System.setProperty(keys[2], user.resolve("var/cache").toString());
                         System.clearProperty(keys[3]);
-                        Lookups.executeWith(new FixtureLookup(), () -> {
-                            try { statement.evaluate(); } catch (Throwable ex) { failure[0] = ex; }
+                        Lookups.executeWith(new FixtureLookup(checkAwt), () -> {
+                            CheckedQueue queue = checkAwt ? new CheckedQueue() : null;
+                            if (queue != null) {
+                                Toolkit.getDefaultToolkit().getSystemEventQueue().push(queue);
+                            }
+                            try {
+                                statement.evaluate();
+                            } catch (Throwable ex) {
+                                failure[0] = ex;
+                            } finally {
+                                if (queue != null) {
+                                    try {
+                                        queue.drainAndCheck();
+                                    } catch (Throwable ex) {
+                                        if (failure[0] == null) { failure[0] = ex; }
+                                        else { failure[0].addSuppressed(ex); }
+                                    }
+                                }
+                                java.lang.ref.Reference.reachabilityFence(projects);
+                                projects.clear();
+                            }
                         });
                         if (failure[0] != null) { throw failure[0]; }
                     } finally {
@@ -71,6 +113,31 @@ public class TestRuntime {
         static Path privateRoot() {
             // PythonUtility caches its user paths on first use, whichever test class runs first.
             return RuntimePaths.ROOT;
+        }
+    }
+
+    private static final class CheckedQueue extends EventQueue {
+        private final java.util.Queue<Throwable> failures = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+        @Override protected void dispatchEvent(AWTEvent event) {
+            try {
+                super.dispatchEvent(event);
+            } catch (RuntimeException | Error failure) {
+                failures.add(failure);
+                throw failure; // Keep the EDT's uncaught diagnostic visible.
+            }
+        }
+
+        void drainAndCheck() throws Exception {
+            // Manager queues its UI work before returning; drain it and its queued follow-up.
+            EventQueue.invokeAndWait(() -> {});
+            EventQueue.invokeAndWait(() -> {});
+            EventQueue.invokeAndWait(this::pop);
+            if (!failures.isEmpty()) {
+                AssertionError error = new AssertionError("Uncaught test fixture AWT failure");
+                failures.forEach(error::addSuppressed);
+                throw error;
+            }
         }
     }
 
@@ -99,13 +166,29 @@ public class TestRuntime {
 
     public static class FixtureLookup extends ProxyLookup {
         public FixtureLookup() {
+            this(false);
+        }
+
+        FixtureLookup(boolean withProjectInformation) {
             super(Lookups.fixed(new NbPreferences.Provider() {
                 @Override public Preferences preferencesRoot() { return ROOT; }
                 @Override public Preferences preferencesForModule(Class type) { return ROOT.node(type.getName().replace('.', '/')); }
             }, NOTICES, RESULTS, IO, new FixturePool(), (FileOpenHandler) (file, line) -> {
                 openedFile = file;
                 openedLine = line;
-            }), Lookups.metaInfServices(TestRuntime.class.getClassLoader()));
+            }), withProjectInformation ? Lookups.singleton((ProjectInformationProvider) project -> {
+                if (project == null) {
+                    throw new AssertionError("Synthetic session lost its Project");
+                }
+                return new ProjectInformation() {
+                    @Override public String getName() { return "synthetic-pytest"; }
+                    @Override public String getDisplayName() { return getName(); }
+                    @Override public Icon getIcon() { return null; }
+                    @Override public Project getProject() { return project; }
+                    @Override public void addPropertyChangeListener(PropertyChangeListener listener) {}
+                    @Override public void removePropertyChangeListener(PropertyChangeListener listener) {}
+                };
+            }) : org.openide.util.Lookup.EMPTY, Lookups.metaInfServices(TestRuntime.class.getClassLoader()));
         }
     }
 
@@ -142,11 +225,19 @@ public class TestRuntime {
         int outputs;
         int suites;
         int reports;
+        final java.util.List<Integer> reportSizes = new java.util.ArrayList<>();
+        final java.util.List<String> outputText = new java.util.ArrayList<>();
         @Override public Object create(org.netbeans.modules.gsf.testrunner.api.TestSession session) { return new Object(); }
-        @Override public void displayOutput(Object token, String text, boolean error) { outputs++; }
+        @Override public void displayOutput(Object token, String text, boolean error) {
+            outputs++;
+            outputText.add(text);
+        }
         @Override public void displaySuiteRunning(Object token, String name) { suites++; }
         @Override public void displaySuiteRunning(Object token, org.netbeans.modules.gsf.testrunner.api.TestSuite suite) { suites++; }
-        @Override public void displayReport(Object token, org.netbeans.modules.gsf.testrunner.api.Report report) { reports++; }
+        @Override public void displayReport(Object token, org.netbeans.modules.gsf.testrunner.api.Report report) {
+            reports++;
+            reportSizes.add(report.getTotalTests());
+        }
         @Override public void displayMessage(Object token, String text) { }
         @Override public void displayMessageSessionFinished(Object token, String text) { }
         @Override public int getTotalTests(Object token) { return 0; }

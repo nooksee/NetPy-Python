@@ -30,13 +30,17 @@ public class PythonTestManager {
     public static Object[] getTestRunParams(PythonProject project) {
         try {
             Properties prop = PythonUtility.getProperties(project, false);
-            return new Object[]{prop.getProperty("nbproject.test.runner", "unittest"),
-                PythonUtility.getParamsTokenizer().reset(
-                prop.getProperty("nbproject.test.params", "*Test.py")).getTokenArray()};
+            return getTestRunParams(prop);
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
         }
         return null;
+    }
+
+    static Object[] getTestRunParams(Properties prop) {
+        String runner = prop.getProperty("nbproject.test.runner", "unittest");
+        return new Object[]{runner, PythonUtility.getParamsTokenizer().reset(
+            prop.getProperty("nbproject.test.params", "pytest".equals(runner) ? "" : "*Test.py")).getTokenArray()};
     }
 
 }

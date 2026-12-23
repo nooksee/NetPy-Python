@@ -2,6 +2,7 @@ package org.netbeans.modules.python.testrunner;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -9,6 +10,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -43,6 +45,7 @@ import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
 import org.openide.util.Exceptions;
+import org.openide.util.NbBundle;
 import org.openide.util.Utilities;
 
 /**
@@ -64,7 +67,7 @@ public class PythonUnitTestRunner implements PythonTestRunner {
         String runner = runParams[0].toString();
 
         if (runner.equals("pytest")) {
-            DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message("PyTest not supported at the moment", NotifyDescriptor.INFORMATION_MESSAGE));
+            runPytest(project, fo, (String[]) runParams[1]);
             return;
         }
 
@@ -126,7 +129,7 @@ public class PythonUnitTestRunner implements PythonTestRunner {
         String runner = runParams[0].toString();
 
         if (runner.equals("pytest")) {
-            DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message("PyTest not supported at the moment", NotifyDescriptor.INFORMATION_MESSAGE));
+            runPytest(project, null, (String[]) runParams[1]);
             return;
         }
 
@@ -156,6 +159,65 @@ public class PythonUnitTestRunner implements PythonTestRunner {
             LOG.info(() -> Arrays.toString(argList.toArray()));
 
             runner(project, PythonTestManager.getTestManager(), PythonTestManager.getSession(project, runner), pb, projectPythonExe, testRunner);
+        } catch (IOException ex) {
+            Exceptions.printStackTrace(ex);
+        }
+    }
+
+    static ProcessBuilder pytestCommand(File projectFolder, String interpreter, File helper,
+            String[] params, File testFile) {
+        List<String> args = new ArrayList<>();
+        Collections.addAll(args, interpreter, "-u", helper.getAbsolutePath());
+        Collections.addAll(args, params);
+        if (testFile != null) {
+            args.add(testFile.getAbsolutePath());
+        }
+        return new ProcessBuilder(args).directory(projectFolder).redirectErrorStream(true);
+    }
+
+    @NbBundle.Messages("CTL_PytestRunner=Pytest Runner")
+    private void runPytest(PythonProject project, FileObject testFile, String[] params) {
+        try {
+            FileObject root = project.getProjectDirectory();
+            String interpreter = PythonUtility.getProjectPythonExe(root);
+            File helper = new File(PythonUtility.PYLSP_VENV_DIR, "nb_pytest_runner.py");
+            if (!helper.isFile()) {
+                PythonUtility.writeMissingFiles(PythonUtility.class.getClassLoader());
+            }
+            ProcessBuilder pb = pytestCommand(FileUtil.toFile(root), interpreter, helper,
+                    params, testFile == null ? null : FileUtil.toFile(testFile));
+            PythonUtility.manageRunEnvs(pb);
+            String token = UUID.randomUUID().toString();
+            pb.environment().put("NETBEANS_PYTEST_TOKEN", token);
+            Manager manager = PythonTestManager.getTestManager();
+            TestSession session = PythonTestManager.getSession(project, "pytest");
+            PythonPytestResults results = new PythonPytestResults(token, session, manager,
+                    PythonUtility::noModuleInstalledHandler);
+            session.setRerunHandler(new RerunHandler() {
+                @Override public void rerun() {
+                    runPytest(project, testFile, params);
+                }
+
+                @Override public void rerun(Set<Testcase> cases) {
+                    // Individual pytest node-id reruns are not supported here.
+                }
+
+                @Override public boolean enabled(RerunType type) {
+                    return type == RerunType.ALL;
+                }
+
+                @Override public void addChangeListener(ChangeListener listener) {
+                }
+
+                @Override public void removeChangeListener(ChangeListener listener) {
+                }
+            });
+            ExecutionDescriptor descriptor = new ExecutionDescriptor().frontWindow(true)
+                    .frontWindowOnError(true).showProgress(true).controllable(true)
+                    .charset(StandardCharsets.UTF_8).outConvertorFactory(results::lineConvertor)
+                    .postExecution(results::finish);
+            manager.testStarted(session);
+            ExecutionService.newService(pb::start, descriptor, Bundle.CTL_PytestRunner()).run();
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
         }

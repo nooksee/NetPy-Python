@@ -23,7 +23,6 @@ import org.openide.loaders.DataObjectNotFoundException;
 import org.openide.nodes.Node;
 import org.openide.text.Line;
 import org.openide.util.Exceptions;
-import org.openide.util.RequestProcessor;
 
 /**
  *
@@ -59,7 +58,7 @@ public class PythonTestNodeFactory extends org.netbeans.modules.gsf.testrunner.u
 
         @Override
         public Action getPreferredAction() {
-            return new PythonJumpTestAction(testcase, project);
+            return new PythonJumpTestAction(testcase.getLocation());
         }
 
     }
@@ -68,6 +67,21 @@ public class PythonTestNodeFactory extends org.netbeans.modules.gsf.testrunner.u
 
         public PythonCallstackFrameNode(String frameInfo, String displayName) {
             super(frameInfo, displayName);
+        }
+
+        @Override
+        public Action getPreferredAction() {
+            int start = frameInfo.indexOf(" (");
+            if (start >= 0 && frameInfo.endsWith(")")) {
+                String where = frameInfo.substring(start + 2, frameInfo.length() - 1);
+                if (where.contains("##")) {
+                    return new PythonJumpTestAction(where);
+                }
+            }
+            if (frameInfo.matches(".+##[0-9]+")) {
+                return new PythonJumpTestAction(frameInfo);
+            }
+            return super.getPreferredAction();
         }
 
     }
@@ -82,25 +96,20 @@ public class PythonTestNodeFactory extends org.netbeans.modules.gsf.testrunner.u
 
     private static class PythonJumpTestAction extends AbstractAction {
 
-        private static final RequestProcessor RP = new RequestProcessor(PythonJumpTestAction.class);
-        Testcase testcase;
-        Project project;
+        final String loc;
 
-        public PythonJumpTestAction(Testcase testcase, Project project) {
-            this.testcase = testcase;
-            this.project = project;
+        public PythonJumpTestAction(String loc) {
+            this.loc = loc;
         }
 
         @Override
         public void actionPerformed(ActionEvent ae) {
-            String loc = testcase.getLocation();
-            if (loc != null) {
-
-                String[] location = loc.split("##");
+            int separator = loc == null ? -1 : loc.lastIndexOf("##");
+            if (separator > 0) {
 
                 SwingUtilities.invokeLater(() -> {
                     try {
-                        FileObject toFileObject = FileUtil.toFileObject(new File(location[0]));
+                        FileObject toFileObject = FileUtil.toFileObject(new File(loc.substring(0, separator)));
                         if (toFileObject != null) {
                             DataObject dobj = DataObject.find(toFileObject);
                             if (dobj != null) {
@@ -109,7 +118,7 @@ public class PythonTestNodeFactory extends org.netbeans.modules.gsf.testrunner.u
                                 }
                                 Line.Set lines = lc.getLineSet();
                                 if (lines.getLines().isEmpty()) { return; }
-                                int line = Math.max(1, NumberUtils.toInt(location[1], 1)) - 1;
+                                int line = Math.max(1, NumberUtils.toInt(loc.substring(separator + 2), 1)) - 1;
                                 Line l = lines.getOriginal(Math.min(line, lines.getLines().size() - 1));
                                 l.show(Line.ShowOpenType.OPEN, Line.ShowVisibilityType.FOCUS);
                             }

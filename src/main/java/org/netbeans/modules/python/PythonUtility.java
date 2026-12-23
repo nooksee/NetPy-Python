@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.prefs.Preferences;
@@ -33,6 +34,7 @@ import org.netbeans.api.extexecution.ExecutionDescriptor;
 import org.netbeans.api.extexecution.ExecutionService;
 import org.netbeans.api.extexecution.print.LineConvertor;
 import org.netbeans.api.extexecution.print.LineConvertors;
+import org.netbeans.api.extexecution.print.ConvertedLine;
 import org.netbeans.api.project.FileOwnerQuery;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ui.OpenProjects;
@@ -401,11 +403,32 @@ public class PythonUtility {
                 matcher.group(2)
             };
 
-            processExecutor(cmd, Bundle.CTL_Install());
+            if ("pytest".equals(matcher.group(2))) {
+                AtomicBoolean shown = new AtomicBoolean();
+                processExecutor(cmd, Bundle.CTL_Install(), () -> pytestInstallOutput(shown));
+            } else {
+                processExecutor(cmd, Bundle.CTL_Install());
+            }
         }
     }
 
+    static LineConvertor pytestInstallOutput(AtomicBoolean shown) {
+        LineConvertor output = new PythonOutputLine().newLineConvertor();
+        return line -> {
+            if (line.strip().equals("error: externally-managed-environment") && shown.compareAndSet(false, true)) {
+                return List.of(ConvertedLine.forText(line, null),
+                        ConvertedLine.forText(Bundle.CTL_UseProjectVenv(), null));
+            }
+            return output.convert(line);
+        };
+    }
+
     public static int processExecutor(String[] cmd, String message) {
+        return processExecutor(cmd, message, new PythonOutputLine());
+    }
+
+    private static int processExecutor(String[] cmd, String message,
+            ExecutionDescriptor.LineConvertorFactory output) {
         try {
             ProcessBuilder pb = new ProcessBuilder();
             pb.command(cmd);
@@ -414,8 +437,8 @@ public class PythonUtility {
             ExecutionDescriptor execDescriptor = new ExecutionDescriptor()
                     .frontWindowOnError(true)
                     .showProgress(true)
-                    .outConvertorFactory(new PythonOutputLine())
-                    .errConvertorFactory(new PythonOutputLine());
+                    .outConvertorFactory(output)
+                    .errConvertorFactory(output);
 
             ExecutionService service = ExecutionService
                     .newService(() -> pb.start(), execDescriptor, message);

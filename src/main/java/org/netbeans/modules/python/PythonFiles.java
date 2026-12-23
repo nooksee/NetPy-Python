@@ -28,7 +28,8 @@ final class PythonFiles {
     static final List<String> USER_FILES = List.of("settings.json", "repos.json", "platforms.json", "envs.json");
 
     /** The helper files that come with the plugin, kept beside the server. */
-    static final List<String> SERVER_FILES = List.of("schema.json", "nb_test_runner.py", "toml_handler.py");
+    static final List<String> SERVER_FILES = List.of("schema.json", "nb_test_runner.py",
+            "nb_pytest_runner.py", "toml_handler.py");
 
     /** The server's log, kept in the user folder. */
     static final String LOG_FILE = "lsp_log_file";

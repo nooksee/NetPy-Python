@@ -39,7 +39,26 @@ public class PythonFilesTest {
     @Test
     public void theUserFilesAreTheSettingsNotTheHelpers() {
         assertEquals(List.of("settings.json", "repos.json", "platforms.json", "envs.json"), PythonFiles.USER_FILES);
-        assertEquals(List.of("schema.json", "nb_test_runner.py", "toml_handler.py"), PythonFiles.SERVER_FILES);
+        assertEquals(List.of("schema.json", "nb_test_runner.py", "nb_pytest_runner.py", "toml_handler.py"),
+                PythonFiles.SERVER_FILES);
+    }
+
+    @Test
+    public void addsOnlyTheMissingPytestHelperToAnOlderServer() throws IOException {
+        Path folder = tmp.newFolder("older-server").toPath();
+        List<String> old = List.of("schema.json", "nb_test_runner.py", "toml_handler.py");
+        for (String name : old) {
+            Files.writeString(folder.resolve(name), "old " + name);
+        }
+        String helper = "nb_pytest_runner.py";
+        assertEquals(List.of(helper), PythonFiles.writeMissing(folder, PythonFiles.SERVER_FILES,
+                name -> "plugin " + name));
+        assertEquals("plugin " + helper, Files.readString(folder.resolve(helper)));
+        assertEquals(List.of(), PythonFiles.writeMissing(folder, PythonFiles.SERVER_FILES,
+                name -> { throw new AssertionError(name); }));
+        for (String name : old) {
+            assertEquals("old " + name, Files.readString(folder.resolve(name)));
+        }
     }
 
     @Test
