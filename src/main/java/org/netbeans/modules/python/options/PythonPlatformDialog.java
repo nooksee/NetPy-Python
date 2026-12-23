@@ -3,6 +3,11 @@ package org.netbeans.modules.python.options;
 import java.awt.BorderLayout;
 import java.awt.Dialog;
 import java.awt.Dimension;
+import java.awt.GraphicsConfiguration;
+import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import javax.swing.JButton;
@@ -11,6 +16,7 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.Scrollable;
 import javax.swing.SwingUtilities;
 import javax.swing.KeyStroke;
 import java.awt.event.ActionEvent;
@@ -36,6 +42,45 @@ public final class PythonPlatformDialog {
         new ManagerDialog().show();
     }
 
+    static Rectangle usableBounds(Rectangle screen, Insets insets) {
+        return new Rectangle(screen.x + insets.left, screen.y + insets.top,
+                Math.max(1, screen.width - insets.left - insets.right),
+                Math.max(1, screen.height - insets.top - insets.bottom));
+    }
+
+    static Rectangle openingBounds(Rectangle usable, Rectangle owner) {
+        int width = Math.min(760, usable.width);
+        int height = Math.min(700, usable.height);
+        Rectangle anchor = owner != null ? owner : usable;
+        int x = anchor.x + (anchor.width - width) / 2;
+        int y = anchor.y + (anchor.height - height) / 2;
+        return new Rectangle(
+                Math.max(usable.x, Math.min(x, usable.x + usable.width - width)),
+                Math.max(usable.y, Math.min(y, usable.y + usable.height - height)),
+                width, height);
+    }
+
+    // NetBeans supplies the scroll pane around the descriptor message. Track
+    // that viewport down to the layout minimum instead of nesting a scroller.
+    private static final class ManagerView extends JPanel implements Scrollable {
+        ManagerView(PythonPlatformPanel panel) {
+            super(new BorderLayout());
+            add(panel, BorderLayout.CENTER);
+        }
+
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public boolean getScrollableTracksViewportWidth() {
+            return getParent() != null && getParent().getWidth() >= getMinimumSize().width;
+        }
+        @Override public boolean getScrollableTracksViewportHeight() {
+            return getParent() != null && getParent().getHeight() >= getMinimumSize().height;
+        }
+        @Override public int getScrollableUnitIncrement(Rectangle visible, int axis, int direction) { return 16; }
+        @Override public int getScrollableBlockIncrement(Rectangle visible, int axis, int direction) {
+            return Math.max(16, (axis == javax.swing.SwingConstants.HORIZONTAL ? visible.width : visible.height) - 16);
+        }
+    }
+
     static final class ManagerDialog {
         final PythonPlatformOptionsPanelController controller = new PythonPlatformOptionsPanelController();
         final PythonPlatformPanel panel = (PythonPlatformPanel) controller.getComponent(Lookup.EMPTY);
@@ -49,8 +94,7 @@ public final class PythonPlatformDialog {
             "CTL_PlatformDiscard={0}\nClose without saving the pending edits?",
             "CTL_PlatformSaveError=Cannot save Python interpreters: {0}"})
         ManagerDialog() {
-            JPanel content = new JPanel(new BorderLayout(8, 8));
-            content.add(panel, BorderLayout.CENTER);
+            JPanel content = new ManagerView(panel);
             content.add(reason, BorderLayout.SOUTH);
             descriptor = new DialogDescriptor(content, Bundle.CTL_PlatformManager(), true,
                     new Object[]{close}, close, DialogDescriptor.DEFAULT_ALIGN, null, event -> {
@@ -103,9 +147,14 @@ public final class PythonPlatformDialog {
             dialog.addWindowListener(new WindowAdapter() {
                 @Override public void windowClosing(WindowEvent event) { close(); }
             });
-            dialog.setMinimumSize(new Dimension(760, 540));
             dialog.pack();
-            dialog.setLocationRelativeTo(dialog.getOwner());
+            Window owner = dialog.getOwner();
+            boolean visibleOwner = owner != null && owner.isShowing();
+            GraphicsConfiguration screen = visibleOwner ? owner.getGraphicsConfiguration()
+                    : dialog.getGraphicsConfiguration();
+            Rectangle usable = usableBounds(screen.getBounds(), Toolkit.getDefaultToolkit().getScreenInsets(screen));
+            dialog.setMinimumSize(new Dimension(Math.min(760, usable.width), Math.min(540, usable.height)));
+            dialog.setBounds(openingBounds(usable, visibleOwner ? owner.getBounds() : null));
             dialog.setVisible(true);
         }
     }

@@ -24,6 +24,7 @@ import javax.swing.table.DefaultTableModel;
 import org.javatuples.Quartet;
 import org.json.JSONObject;
 import org.netbeans.modules.python.PythonUtility;
+import org.openide.awt.Mnemonics;
 import org.openide.util.Exceptions;
 import org.openide.util.NbPreferences;
 import org.openide.util.RequestProcessor;
@@ -34,16 +35,23 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
     private static final long serialVersionUID = 1L;
 
     private final PythonPlatformOptionsPanelController controller;
+    private final int systemDividerSize;
     private boolean loaded;
     private String loadError;
     private Map<?, ?> loadedVariables = Map.of();
 
     RequestProcessor RP = new RequestProcessor(this.getClass().getName(), 1);
 
-    @NbBundle.Messages("CTL_EmptyVariables=Add a variable by entering its name and value.")
+    @NbBundle.Messages({
+        "CTL_EmptyVariables=Add a variable by entering its name and value.",
+        "CTL_ShowSystemVariables=Show &System Variables",
+        "CTL_HideSystemVariables=Hide &System Variables"
+    })
     PythonPlatformPanel(PythonPlatformOptionsPanelController controller) {
         this.controller = controller;
         initComponents();
+        systemDividerSize = envsSplitPane.getDividerSize();
+        updateSystemVariablesFold();
         platformName.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent de) {
@@ -88,6 +96,19 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
         //  listen to changes in form fields and call controller.changed()
     }
 
+    private void updateSystemVariablesFold() {
+        boolean shown = showSystemVariables.isSelected();
+        Mnemonics.setLocalizedText(showSystemVariables, shown
+                ? Bundle.CTL_HideSystemVariables() : Bundle.CTL_ShowSystemVariables());
+        envsSplitPane.setBottomComponent(shown ? sysEnvsPanel : null);
+        envsSplitPane.setDividerSize(shown ? systemDividerSize : 0);
+        if (shown) {
+            SwingUtilities.invokeLater(() -> {
+                if (showSystemVariables.isSelected()) { envsSplitPane.setDividerLocation(0.62); }
+            });
+        }
+    }
+
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -117,6 +138,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
         userEnvsScrollPane = new javax.swing.JScrollPane();
         userEnvsTable = new javax.swing.JTable();
         emptyVariables = new javax.swing.JLabel();
+        showSystemVariables = new javax.swing.JToggleButton();
         sysCheckBox = new javax.swing.JCheckBox();
         addVariableButton = new javax.swing.JButton();
         deleteButton = new javax.swing.JButton();
@@ -224,6 +246,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
         infoTabbedPane.addTab(org.openide.util.NbBundle.getMessage(PythonPlatformPanel.class, "PythonPlatformPanel.sysPathPanel.TabConstraints.tabTitle"), sysPathPanel); // NOI18N
 
         envsSplitPane.setOrientation(javax.swing.JSplitPane.VERTICAL_SPLIT);
+        envsSplitPane.setResizeWeight(0.62);
 
         userEnvsTable.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
@@ -263,6 +286,12 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
             }
         });
 
+        showSystemVariables.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                showSystemVariablesActionPerformed(evt);
+            }
+        });
+
         javax.swing.GroupLayout userEnvsPanelLayout = new javax.swing.GroupLayout(userEnvsPanel);
         userEnvsPanel.setLayout(userEnvsPanelLayout);
         userEnvsPanelLayout.setHorizontalGroup(
@@ -272,6 +301,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
                 .addGroup(userEnvsPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(userEnvsScrollPane)
                     .addComponent(emptyVariables)
+                    .addComponent(showSystemVariables)
                     .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, userEnvsPanelLayout.createSequentialGroup()
                         .addComponent(sysCheckBox)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 136, Short.MAX_VALUE)
@@ -288,6 +318,8 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(emptyVariables)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                    .addComponent(showSystemVariables)
+                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(userEnvsPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(sysCheckBox)
                     .addComponent(deleteButton, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
@@ -373,7 +405,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(platformLabel)
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(platformScrollPane, javax.swing.GroupLayout.PREFERRED_SIZE, 200, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addComponent(platformScrollPane, 140, 200, 200)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(infoTabbedPane))
                     .addGroup(layout.createSequentialGroup()
@@ -401,6 +433,10 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
                 .addContainerGap())
         );
     }// </editor-fold>//GEN-END:initComponents
+
+    private void showSystemVariablesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_showSystemVariablesActionPerformed
+        updateSystemVariablesFold();
+    }//GEN-LAST:event_showSystemVariablesActionPerformed
 
     private void platformListValueChanged(javax.swing.event.ListSelectionEvent evt) {//GEN-FIRST:event_platformListValueChanged
         if (platformList.getSelectedIndex() != -1) {
@@ -686,6 +722,7 @@ final class PythonPlatformPanel extends javax.swing.JPanel {
     private javax.swing.JLabel platformNameLabel;
     private javax.swing.JScrollPane platformScrollPane;
     private javax.swing.JButton removePlatform;
+    private javax.swing.JToggleButton showSystemVariables;
     private javax.swing.JCheckBox sysCheckBox;
     private javax.swing.JPanel sysEnvsPanel;
     private javax.swing.JScrollPane sysEnvsScrollPane;

@@ -42,7 +42,7 @@
               <Group type="103" groupAlignment="0" attributes="0">
                   <Component id="platformLabel" alignment="0" min="-2" max="-2" attributes="0"/>
                   <Group type="102" alignment="0" attributes="0">
-                      <Component id="platformScrollPane" min="-2" pref="200" max="-2" attributes="2"/>
+                      <Component id="platformScrollPane" min="140" pref="200" max="200" attributes="2"/>
                       <EmptySpace max="-2" attributes="0"/>
                       <Component id="infoTabbedPane" max="32767" attributes="0"/>
                   </Group>
@@ -319,6 +319,7 @@
             <Container class="javax.swing.JSplitPane" name="envsSplitPane">
               <Properties>
                 <Property name="orientation" type="int" value="0"/>
+                <Property name="resizeWeight" type="double" value="0.62"/>
               </Properties>
 
               <Layout class="org.netbeans.modules.form.compat2.layouts.support.JSplitPaneSupportLayout"/>
@@ -338,6 +339,7 @@
                               <Group type="103" groupAlignment="0" attributes="0">
                                   <Component id="userEnvsScrollPane" max="32767" attributes="0"/>
                                   <Component id="emptyVariables" min="-2" max="-2" attributes="0"/>
+                                  <Component id="showSystemVariables" min="-2" max="-2" attributes="0"/>
                                   <Group type="102" alignment="1" attributes="0">
                                       <Component id="sysCheckBox" min="-2" max="-2" attributes="0"/>
                                       <EmptySpace pref="136" max="32767" attributes="0"/>
@@ -358,6 +360,8 @@
                               <EmptySpace min="-2" max="-2" attributes="0"/>
                               <Component id="emptyVariables" min="-2" max="-2" attributes="0"/>
                               <EmptySpace min="-2" max="-2" attributes="0"/>
+                              <Component id="showSystemVariables" min="-2" max="-2" attributes="0"/>
+                              <EmptySpace min="-2" max="-2" attributes="0"/>
                               <Group type="103" groupAlignment="3" attributes="0">
                                   <Component id="sysCheckBox" alignment="3" min="-2" max="-2" attributes="0"/>
                                   <Component id="deleteButton" alignment="3" min="-2" max="-2" attributes="0"/>
@@ -370,6 +374,11 @@
                   </Layout>
                   <SubComponents>
                     <Component class="javax.swing.JLabel" name="emptyVariables"/>
+                    <Component class="javax.swing.JToggleButton" name="showSystemVariables">
+                      <Events>
+                        <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="showSystemVariablesActionPerformed"/>
+                      </Events>
+                    </Component>
                     <Container class="javax.swing.JScrollPane" name="userEnvsScrollPane">
                       <AuxValues>
                         <AuxValue name="autoScrollPane" type="java.lang.Boolean" value="true"/>

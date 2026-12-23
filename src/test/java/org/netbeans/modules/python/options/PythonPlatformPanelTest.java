@@ -2,11 +2,17 @@ package org.netbeans.modules.python.options;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.event.KeyEvent;
 import java.lang.reflect.Field;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JFileChooser;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
+import javax.swing.JToggleButton;
+import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 import org.junit.Rule;
@@ -125,5 +131,63 @@ public class PythonPlatformPanelTest {
             finally { panel.RP.shutdown(); }
         });
         if (failure[0] != null) { throw new AssertionError(failure[0]); }
+    }
+
+    @Test public void openingBoundsRespectInsetsNegativeOriginAndOwner() {
+        Rectangle usable = PythonPlatformDialog.usableBounds(new Rectangle(-1440, 80, 1440, 900),
+                new Insets(28, 14, 44, 10));
+        assertEquals(new Rectangle(-1426, 108, 1416, 828), usable);
+        assertEquals(new Rectangle(-1030, 210, 760, 700), PythonPlatformDialog.openingBounds(usable,
+                new Rectangle(-1150, 180, 1000, 760)));
+        assertEquals(new Rectangle(-770, 108, 760, 700), PythonPlatformDialog.openingBounds(usable,
+                new Rectangle(-120, 90, 300, 120)));
+        assertEquals(new Rectangle(-1098, 172, 760, 700), PythonPlatformDialog.openingBounds(usable, null));
+    }
+
+    @Test public void openingBoundsFitBelowThePreviousMinimum() {
+        Rectangle usable = PythonPlatformDialog.usableBounds(new Rectangle(250, -90, 680, 510),
+                new Insets(24, 8, 20, 12));
+        assertEquals(new Rectangle(258, -66, 660, 466), usable);
+        assertEquals(usable, PythonPlatformDialog.openingBounds(usable, new Rectangle(500, 120, 900, 700)));
+    }
+
+    @Test public void foldingSystemVariablesDoesNotChangeInclusionOrEitherTable() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var controller = new PythonPlatformOptionsPanelController();
+            var panel = new PythonPlatformPanel(controller);
+            try {
+                var split = (JSplitPane) field(panel, "envsSplitPane");
+                var toggle = (JToggleButton) field(panel, "showSystemVariables");
+                var system = (JTable) field(panel, "sysEnvsTable");
+                var user = (JTable) field(panel, "userEnvsTable");
+                var include = (JCheckBox) field(panel, "sysCheckBox");
+                ((DefaultTableModel) system.getModel()).addRow(new Object[]{"SYSTEM_FIXTURE", "unchanged"});
+                ((DefaultTableModel) user.getModel()).addRow(new Object[]{"USER_FIXTURE", "editable"});
+                controller.loaded();
+                assertNull(split.getBottomComponent());
+                assertEquals("Show System Variables", toggle.getText());
+                assertEquals(KeyEvent.VK_S, toggle.getMnemonic());
+                for (boolean selected : new boolean[]{false, true}) {
+                    include.setSelected(selected);
+                    toggle.doClick();
+                    assertSame(field(panel, "sysEnvsPanel"), split.getBottomComponent());
+                    assertEquals("Hide System Variables", toggle.getText());
+                    assertFalse(system.isCellEditable(0, 1));
+                    assertEquals("unchanged", system.getValueAt(0, 1));
+                    assertEquals("editable", user.getValueAt(0, 1));
+                    assertTrue(user.isCellEditable(0, 1));
+                    assertEquals(selected, include.isSelected());
+                    toggle.doClick();
+                    assertNull(split.getBottomComponent());
+                    assertEquals(0, split.getDividerSize());
+                    assertEquals(selected, include.isSelected());
+                    assertFalse(controller.isChanged());
+                }
+            } catch (Exception ex) {
+                throw new AssertionError(ex);
+            } finally {
+                panel.RP.shutdown();
+            }
+        });
     }
 }
