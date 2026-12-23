@@ -33,7 +33,9 @@ public class PythonPdocProperties
     @Override
     public JComponent createComponent(ProjectCustomizer.Category category,
             Lookup lkp) {
-        return new PythonPdocPanel(lkp.lookup(PythonProject.class));
+        PythonPdocPanel panel = new PythonPdocPanel(lkp.lookup(PythonProject.class));
+        lkp.lookup(PythonCustomizerProvider.DialogEdits.class).addPage(panel::propertyChanges);
+        return panel;
     }
 
 }

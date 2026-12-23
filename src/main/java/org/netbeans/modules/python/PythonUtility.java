@@ -4,17 +4,24 @@ import com.electronwill.nightconfig.core.file.FileConfig;
 import com.google.common.collect.Maps;
 import java.awt.event.ActionEvent;
 import java.io.File;
+import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.TreeMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
@@ -45,6 +52,7 @@ import org.openide.awt.NotificationDisplayer;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.Exceptions;
+import org.openide.util.EditableProperties;
 import org.openide.util.ImageUtilities;
 import org.openide.util.NbBundle;
 import org.openide.util.NbPreferences;
@@ -349,6 +357,133 @@ public class PythonUtility {
         }
         return prop;
 
+    }
+
+    /**
+     * A Finish action may seed test settings before the opened hook creates
+     * its empty file. An existing file, even empty, belongs to the project.
+     */
+    public static void createNewProjectTestProperties(FileObject folder, Properties initial) throws IOException {
+        Path root = FileUtil.toFile(folder).toPath();
+        Path directory = root.resolve("nbproject");
+        Path file = directory.resolve("project.properties");
+        LinkOption noFollow = LinkOption.NOFOLLOW_LINKS;
+        if (!Files.notExists(file, noFollow)
+                || !Files.notExists(root.resolve("npproject/project.properties"), noFollow)) {
+            return;
+        }
+        if (Files.notExists(directory, noFollow)) {
+            Files.createDirectory(directory);
+        }
+        if (!Files.isDirectory(directory, noFollow)) {
+            throw new IOException(directory.toString());
+        }
+        Properties settings = new Properties();
+        settings.putAll(initial);
+        settings.setProperty("nbproject.test.runner", "pytest");
+        try (var out = Files.newOutputStream(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            settings.store(out, null);
+        }
+        folder.refresh();
+    }
+
+    /** Change only named properties; keep every byte of untouched records. */
+    public static void updateProjectProperties(Project project, Map<String, String> changed)
+            throws IOException {
+        if (changed.isEmpty()) {
+            return;
+        }
+        Path file = createProperties(project).toPath();
+        String before = Files.readString(file, StandardCharsets.ISO_8859_1);
+        String after = updatePropertyRecords(before, changed);
+        if (!before.equals(after)) {
+            Files.writeString(file, after, StandardCharsets.ISO_8859_1);
+        }
+    }
+
+    private static final Pattern PROPERTY_LINES = Pattern.compile("[^\r\n]*(\r\n|[\r\n]|\\z)");
+
+    private record PropertyRecord(int start, int end) {
+    }
+
+    private static String updatePropertyRecords(String before, Map<String, String> changes) throws IOException {
+        Properties original = readPropertyRecords(before);
+        Map<String, String> pending = new TreeMap<>(changes);
+        pending.entrySet().removeIf(e -> e.getValue().equals(original.getProperty(e.getKey())));
+        if (pending.isEmpty()) {
+            return before;
+        }
+        Map<String, PropertyRecord> records = new HashMap<>();
+        Matcher line = PROPERTY_LINES.matcher(before);
+        String newline = "\n";
+        int start = 0;
+        int length = 0;
+        while (line.find() && line.start() < line.end()) {
+            if (line.start() == 0 && !line.group(1).isEmpty()) {
+                newline = line.group(1);
+            }
+            int end = line.start(1);
+            int first = line.start();
+            while (first < end && " \t\f".indexOf(before.charAt(first)) >= 0) {
+                first++;
+            }
+            if (length == 0) {
+                start = line.start();
+                if (first == end || before.charAt(first) == '#' || before.charAt(first) == '!') {
+                    continue;
+                }
+            }
+            int last = end;
+            while (last > first && before.charAt(last - 1) == '\\') {
+                last--;
+            }
+            length += end - first;
+            if ((end - last) % 2 != 0 && line.end() < before.length()) {
+                length--; // This backslash joins the next natural line.
+                continue;
+            }
+            for (String name : readPropertyRecords(before.substring(start, end)).stringPropertyNames()) {
+                if (pending.containsKey(name)) {
+                    // As in Properties.load, the last occurrence supplies the value.
+                    records.put(name, new PropertyRecord(start, end));
+                }
+            }
+            length = 0;
+        }
+
+        StringBuilder result = new StringBuilder(before);
+        List<String> present = new ArrayList<>(records.keySet());
+        present.sort(Comparator.comparingInt((String name) -> records.get(name).start()).reversed());
+        for (String name : present) {
+            PropertyRecord record = records.get(name);
+            result.replace(record.start(), record.end(), formatProperty(name, pending.remove(name)));
+        }
+        // Insert new keys before the old text. Even a final line without a
+        // terminator (or ending in a continuation) can then stay as it was.
+        StringBuilder prefix = new StringBuilder();
+        for (var entry : pending.entrySet()) {
+            prefix.append(formatProperty(entry.getKey(), entry.getValue())).append(newline);
+        }
+        String after = prefix.append(result).toString();
+        original.putAll(changes);
+        if (!original.equals(readPropertyRecords(after))) {
+            throw new IOException("Project properties update would change an unrelated value");
+        }
+        return after;
+    }
+
+    private static Properties readPropertyRecords(String text) throws IOException {
+        Properties settings = new Properties();
+        settings.load(new StringReader(text));
+        return settings;
+    }
+
+    private static String formatProperty(String name, String value) throws IOException {
+        EditableProperties property = new EditableProperties(false);
+        property.setProperty(name, value);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        property.store(bytes);
+        return bytes.toString(StandardCharsets.ISO_8859_1).replaceFirst("(?:\r\n|[\r\n])\\z", "");
     }
 
     public static String getVersion(String projectPythonExe) throws IOException {

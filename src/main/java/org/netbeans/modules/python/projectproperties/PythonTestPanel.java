@@ -1,15 +1,19 @@
 package org.netbeans.modules.python.projectproperties;
 
-import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Paths;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Properties;
 import javax.swing.JFileChooser;
+import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import org.netbeans.modules.python.PythonUtility;
+import org.netbeans.modules.python.actions.PythonGenerateTest;
 import org.netbeans.modules.python.project.PythonProject;
 import org.netbeans.modules.python.project.PythonProjectStateHandler;
+import org.netbeans.modules.python.testrunner.PythonTestManager;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.Exceptions;
@@ -23,25 +27,31 @@ public class PythonTestPanel extends javax.swing.JPanel implements DocumentListe
     private static final long serialVersionUID = 1L;
 
     PythonProject project;
+    private Properties stored = new Properties();
+    private Map<String, String> initial = Map.of();
+    private boolean loading = true;
+    private boolean paramsEdited;
 
     /**
      * Creates new form PythonTestPanel
      */
-    @org.openide.util.NbBundle.Messages("CTL_CheckPynguin=Checking Pynguin availability...")
     public PythonTestPanel(PythonProject project) {
         initComponents();
         testFrameworkComboBox.setRenderer(new PythonFrameworkCellRenderer());
         testGeneratorComboBox.setRenderer(new PythonFrameworkCellRenderer());
-        testFrameworkParamsTextField.getDocument().addDocumentListener(this);
-        testGeneratorDirTextField.getDocument().addDocumentListener(this);
         this.project = project;
-        javax.swing.JLabel pynguinStatus = new javax.swing.JLabel(Bundle.CTL_CheckPynguin());
-        add(pynguinStatus, java.awt.BorderLayout.PAGE_END);
-        org.openide.util.RequestProcessor.getDefault().post(() -> {
-            String status = org.netbeans.modules.python.actions.PythonGenerateTest.pynguinStatus(project);
-            javax.swing.SwingUtilities.invokeLater(() -> pynguinStatus.setText(status));
-        });
+        testGeneratorPanel.setVisible(false);
         loadProperties();
+        initial = values();
+        loading = false;
+        testFrameworkParamsTextField.getDocument().addDocumentListener(this);
+        testFrameworkDirTextField.getDocument().addDocumentListener(this);
+        testGeneratorDirTextField.getDocument().addDocumentListener(this);
+        testGeneratorParamsTextField.getDocument().addDocumentListener(this);
+        PythonGenerateTest.checkPynguin(project, available -> SwingUtilities.invokeLater(() -> {
+            testGeneratorPanel.setVisible(available);
+            revalidate();
+        }));
     }
 
     /**
@@ -238,6 +248,15 @@ public class PythonTestPanel extends javax.swing.JPanel implements DocumentListe
     }//GEN-LAST:event_testGeneratorDirButtonActionPerformed
 
     private void testFrameworkComboBoxActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_testFrameworkComboBoxActionPerformed
+        if (!loading && !paramsEdited && !stored.containsKey("nbproject.test.params")) {
+            loading = true;
+            try {
+                testFrameworkParamsTextField.setText(
+                        PythonTestManager.defaultParameters(String.valueOf(testFrameworkComboBox.getSelectedItem())));
+            } finally {
+                loading = false;
+            }
+        }
         markChange();
     }//GEN-LAST:event_testFrameworkComboBoxActionPerformed
 
@@ -248,82 +267,103 @@ public class PythonTestPanel extends javax.swing.JPanel implements DocumentListe
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton testDirButton;
     private javax.swing.JFileChooser testFrameworkChooserFileChooser;
-    public static javax.swing.JComboBox<String> testFrameworkComboBox;
+    private javax.swing.JComboBox<String> testFrameworkComboBox;
     private javax.swing.JLabel testFrameworkDirLabel;
-    private static javax.swing.JTextField testFrameworkDirTextField;
+    private javax.swing.JTextField testFrameworkDirTextField;
     private javax.swing.JLabel testFrameworkLabel;
     private javax.swing.JPanel testFrameworkPanel;
     private javax.swing.JLabel testFrameworkParamsLabel;
-    private static javax.swing.JTextField testFrameworkParamsTextField;
+    private javax.swing.JTextField testFrameworkParamsTextField;
     private javax.swing.JFileChooser testGeneratorChooserFileChooser;
-    private static javax.swing.JComboBox<String> testGeneratorComboBox;
+    private javax.swing.JComboBox<String> testGeneratorComboBox;
     private javax.swing.JButton testGeneratorDirButton;
     private javax.swing.JLabel testGeneratorDirLabel;
-    private static javax.swing.JTextField testGeneratorDirTextField;
+    private javax.swing.JTextField testGeneratorDirTextField;
     private javax.swing.JLabel testGeneratorLabel;
     private javax.swing.JPanel testGeneratorPanel;
     private javax.swing.JLabel testGeneratorParamsLabel;
-    private static javax.swing.JTextField testGeneratorParamsTextField;
+    private javax.swing.JTextField testGeneratorParamsTextField;
     // End of variables declaration//GEN-END:variables
 
     private void loadProperties() {
         try {
-            Properties prop = PythonUtility.getProperties(project, false);
+            stored = PythonUtility.getProperties(project, false);
             FileObject fileObject = project.getProjectDirectory()
                     .getFileObject("tests");
             FileObject fileObjectG = project.getProjectDirectory()
                     .getFileObject("tests/pynguin-tests");
-            testFrameworkComboBox.setSelectedItem(prop
-                    .getProperty("nbproject.test.runner", "print"));
-            testFrameworkParamsTextField.setText(prop.
-                    getProperty("nbproject.test.params", ""));
-            testFrameworkDirTextField.setText(prop
+            testFrameworkComboBox.getModel().setSelectedItem(PythonTestManager.getRunner(stored));
+            testFrameworkParamsTextField.setText(PythonTestManager.getParameters(stored));
+            testFrameworkDirTextField.setText(stored
                     .getProperty("nbproject.test.dir", fileObject != null
                             ? Paths.get(fileObject.getPath()).toString() : ""));
-            testGeneratorDirTextField.setText(prop
+            testGeneratorDirTextField.setText(stored
                     .getProperty("nbproject.test.generator.dir", fileObjectG != null
                             ? Paths.get(fileObjectG.getPath()).toString() : ""));
-            testGeneratorComboBox.setSelectedIndex(0);
-            testGeneratorParamsTextField.setText(prop
+            testGeneratorComboBox.getModel().setSelectedItem(stored
+                    .getProperty("nbproject.test.generator.runner", "pynguin"));
+            testGeneratorParamsTextField.setText(stored
                     .getProperty("nbproject.test.generator.params", ""));
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
         }
     }
 
-    public static void setProperties(PythonProject project) {
-        try {
-            Properties prop = PythonUtility.getProperties(project, false);
-            prop.setProperty("nbproject.test.runner", testFrameworkComboBox.getSelectedItem().toString());
-            prop.setProperty("nbproject.test.params", testFrameworkParamsTextField.getText());
-            prop.setProperty("nbproject.test.dir", testFrameworkDirTextField.getText());
-            prop.setProperty("nbproject.test.generator.dir", testGeneratorDirTextField.getText());
-            prop.setProperty("nbproject.test.generator.runner", testGeneratorComboBox.getSelectedItem().toString());
-            prop.setProperty("nbproject.test.generator.params", testGeneratorParamsTextField.getText());
-            prop.store(new FileWriter(FileUtil.toFile(project.getProjectDirectory()
-                    .getFileObject("nbproject/project.properties"))), null);
-        } catch (IOException ex) {
-            Exceptions.printStackTrace(ex);
-        }
+    Map<String, String> propertyChanges() {
+        return changes(initial, values(), paramsEdited, testGeneratorPanel.isVisible());
+    }
+
+    private Map<String, String> values() {
+        return Map.of(
+                "nbproject.test.runner", String.valueOf(testFrameworkComboBox.getSelectedItem()),
+                "nbproject.test.params", testFrameworkParamsTextField.getText(),
+                "nbproject.test.dir", testFrameworkDirTextField.getText(),
+                "nbproject.test.generator.dir", testGeneratorDirTextField.getText(),
+                "nbproject.test.generator.runner", String.valueOf(testGeneratorComboBox.getSelectedItem()),
+                "nbproject.test.generator.params", testGeneratorParamsTextField.getText());
+    }
+
+    static Map<String, String> changes(Map<String, String> before, Map<String, String> after,
+            boolean paramsEdited, boolean generatorAvailable) {
+        Map<String, String> changed = new LinkedHashMap<>();
+        after.forEach((key, value) -> {
+            // An explicit edit can end at the old display value after a runner
+            // switch. That value is a choice, not the new runner's fallback.
+            boolean save = "nbproject.test.params".equals(key) ? paramsEdited : !value.equals(before.get(key));
+            if (save
+                    && (generatorAvailable || !key.startsWith("nbproject.test.generator."))) {
+                changed.put(key, value);
+            }
+        });
+        return changed;
     }
 
     void markChange() {
-        project.getLookup().lookup(PythonProjectStateHandler.class).mark();
+        if (!loading) {
+            project.getLookup().lookup(PythonProjectStateHandler.class).mark();
+        }
+    }
+
+    private void fieldChanged(DocumentEvent event) {
+        if (!loading && event.getDocument() == testFrameworkParamsTextField.getDocument()) {
+            paramsEdited = true;
+        }
+        markChange();
     }
 
     @Override
     public void insertUpdate(DocumentEvent de) {
-        markChange();
+        fieldChanged(de);
     }
 
     @Override
     public void removeUpdate(DocumentEvent de) {
-        markChange();
+        fieldChanged(de);
     }
 
     @Override
     public void changedUpdate(DocumentEvent de) {
-        markChange();
+        fieldChanged(de);
     }
 
 }

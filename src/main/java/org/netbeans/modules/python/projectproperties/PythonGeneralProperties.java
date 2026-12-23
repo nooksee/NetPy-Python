@@ -33,7 +33,9 @@ public class PythonGeneralProperties
 
     @Override
     public JComponent createComponent(Category category, Lookup lkp) {
-        return new PythonGeneralPanel(lkp.lookup(PythonProject.class));
+        PythonGeneralPanel panel = new PythonGeneralPanel(lkp.lookup(PythonProject.class));
+        lkp.lookup(PythonCustomizerProvider.DialogEdits.class).general(panel::hasChanges, panel::setProperties);
+        return panel;
     }
 
 }

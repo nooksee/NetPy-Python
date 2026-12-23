@@ -22,7 +22,7 @@ public class PythonFrameworkCellRenderer extends DefaultListCellRenderer {
         JLabel label = (JLabel) super.getListCellRendererComponent(
                 list, value, index, isSelected, cellHasFocus);
 
-        switch ((String) value) {
+        switch (value instanceof String ? (String) value : "") {
             case ("unittest"):
                 label.setIcon(PythonUtility.getPythonIcon());
                 label.setHorizontalTextPosition(JLabel.RIGHT);
@@ -36,7 +36,8 @@ public class PythonFrameworkCellRenderer extends DefaultListCellRenderer {
                 label.setHorizontalTextPosition(JLabel.RIGHT);
                 break;
             default:
-                throw new AssertionError();
+                // Keep the standard label for an empty or unrecognized saved value.
+                break;
         }
         return label;
 

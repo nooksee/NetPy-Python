@@ -93,6 +93,7 @@ public class PythonPoetryWizardIterator implements WizardDescriptor./*Progress*/
         }
 
         FileObject dir = FileUtil.toFileObject(dirF);
+        PythonUtility.createNewProjectTestProperties(dir, new Properties());
 
         // Always open top dir as a project:
         resultSet.add(dir);
@@ -112,11 +113,12 @@ public class PythonPoetryWizardIterator implements WizardDescriptor./*Progress*/
 
         Project owner = FileOwnerQuery.getOwner(dir);
         Properties prop = PythonUtility.getProperties(owner, true);
-
         prop.setProperty("nbproject.python_path",
-                PythonUtility.getPoetryPythonPath(python, owner.getProjectDirectory()) /*python*/);
-        prop.store(new FileWriter(FileUtil.toFile(owner.getProjectDirectory()
-                .getFileObject("nbproject/project.properties"))), null);
+                PythonUtility.getPoetryPythonPath(python, owner.getProjectDirectory()));
+        try (FileWriter writer = new FileWriter(FileUtil.toFile(owner.getProjectDirectory()
+                .getFileObject("nbproject/project.properties")))) {
+            prop.store(writer, null);
+        }
 
         FileObject configFile = FileUtil.getConfigFile("Templates/Python/Python.py");
         DataObject dtemplate = DataObject.find(configFile);

@@ -1,14 +1,13 @@
 package org.netbeans.modules.python.projectproperties;
 
-import java.io.FileWriter;
 import java.io.IOException;
+import java.util.Map;
 import java.util.Properties;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import org.netbeans.modules.python.PythonUtility;
 import org.netbeans.modules.python.project.PythonProject;
 import org.netbeans.modules.python.project.PythonProjectStateHandler;
-import org.openide.filesystems.FileUtil;
 import org.openide.util.Exceptions;
 
 /**
@@ -18,6 +17,7 @@ import org.openide.util.Exceptions;
 public class PythonBuildPanel extends javax.swing.JPanel implements DocumentListener {
 
     private static final long serialVersionUID = 1L;
+    private final String initialParams;
 
     PythonProject project;
 
@@ -27,8 +27,9 @@ public class PythonBuildPanel extends javax.swing.JPanel implements DocumentList
     public PythonBuildPanel(PythonProject project) {
         initComponents();
         this.project = project;
-        buildParamsTextField.getDocument().addDocumentListener(this);
         loadProperties();
+        initialParams = buildParamsTextField.getText();
+        buildParamsTextField.getDocument().addDocumentListener(this);
     }
 
     /**
@@ -73,7 +74,7 @@ public class PythonBuildPanel extends javax.swing.JPanel implements DocumentList
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JLabel buildParamsLabel;
-    public static javax.swing.JTextField buildParamsTextField;
+    private javax.swing.JTextField buildParamsTextField;
     // End of variables declaration//GEN-END:variables
 
     private void loadProperties() {
@@ -85,15 +86,9 @@ public class PythonBuildPanel extends javax.swing.JPanel implements DocumentList
         }
     }
 
-    public static void setProperties(PythonProject project) {
-        try {
-            Properties prop = PythonUtility.getProperties(project, false);
-            prop.setProperty("nbproject.build.params", buildParamsTextField.getText());
-            prop.store(new FileWriter(FileUtil.toFile(project.getProjectDirectory()
-                    .getFileObject("nbproject/project.properties"))), null);
-        } catch (IOException ex) {
-            Exceptions.printStackTrace(ex);
-        }
+    Map<String, String> propertyChanges() {
+        String params = buildParamsTextField.getText();
+        return params.equals(initialParams) ? Map.of() : Map.of("nbproject.build.params", params);
     }
 
     void markChange() {

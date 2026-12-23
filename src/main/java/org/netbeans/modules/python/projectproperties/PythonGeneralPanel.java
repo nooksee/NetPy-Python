@@ -2,7 +2,6 @@ package org.netbeans.modules.python.projectproperties;
 
 import com.electronwill.nightconfig.core.file.FileConfig;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.HashSet;
@@ -28,6 +27,7 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
 
     private static final long serialVersionUID = 1L;
     PythonProject project;
+    private final Values initial;
 
     /**
      * Creates new form PythonGeneralPanel
@@ -40,6 +40,7 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
         versionTextField.getDocument().addDocumentListener(this);
         descriptionTextArea.getDocument().addDocumentListener(this);
         loadProperties();
+        initial = values();
     }
 
     /**
@@ -134,13 +135,13 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JLabel descriptionLabel;
     private javax.swing.JScrollPane descriptionScrollPane;
-    private static javax.swing.JTextArea descriptionTextArea;
+    private javax.swing.JTextArea descriptionTextArea;
     private javax.swing.JLabel projectNameLabel;
-    private static javax.swing.JTextField projectNameTextField;
-    private static javax.swing.JComboBox<Pair> pythonComboBox;
+    private javax.swing.JTextField projectNameTextField;
+    private javax.swing.JComboBox<Pair> pythonComboBox;
     private javax.swing.JLabel pythonLabel;
     private javax.swing.JLabel versionLabel;
-    private static javax.swing.JTextField versionTextField;
+    private javax.swing.JTextField versionTextField;
     // End of variables declaration//GEN-END:variables
 
     private void loadProperties() {
@@ -223,7 +224,18 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
         }
     }
 
-    public static void setProperties(PythonProject project) {
+    private record Values(String name, String version, String description, Object interpreter) {}
+
+    private Values values() {
+        return new Values(projectNameTextField.getText(), versionTextField.getText(),
+                descriptionTextArea.getText(), pythonComboBox.getSelectedItem());
+    }
+
+    boolean hasChanges() {
+        return !initial.equals(values());
+    }
+
+    void setProperties() {
         Object selectedItem = pythonComboBox.getSelectedItem();
         try {
             File toFile = FileUtil.toFile(project.getProjectDirectory()
@@ -259,11 +271,8 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
                 PythonUtility.processExecutor(cmd, "Update Properties");
             }
 
-            Properties prop = PythonUtility.getProperties(project, false);
-            prop.setProperty("nbproject.python_path", selectedItem != null
-                    ? ((Pair) selectedItem).second().toString() : "");
-            prop.store(new FileWriter(FileUtil.toFile(project.getProjectDirectory()
-                    .getFileObject("nbproject/project.properties"))), null);
+            PythonUtility.updateProjectProperties(project, java.util.Map.of("nbproject.python_path",
+                    selectedItem != null ? ((Pair) selectedItem).second().toString() : ""));
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
         }

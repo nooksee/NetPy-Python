@@ -1,8 +1,9 @@
 package org.netbeans.modules.python.projectproperties;
 
-import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Paths;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Properties;
 import javax.swing.JFileChooser;
 import javax.swing.event.DocumentEvent;
@@ -21,6 +22,8 @@ import org.openide.util.Exceptions;
 public class PythonRunPanel extends javax.swing.JPanel implements DocumentListener {
 
     private static final long serialVersionUID = 1L;
+    private final String initialScript;
+    private final String initialParams;
     PythonProject project;
 
     /**
@@ -29,8 +32,11 @@ public class PythonRunPanel extends javax.swing.JPanel implements DocumentListen
     public PythonRunPanel(PythonProject project) {
         initComponents();
         this.project = project;
-        paramsTextField.getDocument().addDocumentListener(this);
         loadProperties();
+        initialScript = scriptTextField.getText();
+        initialParams = paramsTextField.getText();
+        scriptTextField.getDocument().addDocumentListener(this);
+        paramsTextField.getDocument().addDocumentListener(this);
     }
 
     /**
@@ -115,11 +121,11 @@ public class PythonRunPanel extends javax.swing.JPanel implements DocumentListen
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JLabel paramsLabel;
-    private static javax.swing.JTextField paramsTextField;
+    private javax.swing.JTextField paramsTextField;
     private javax.swing.JButton scriptButton;
     private javax.swing.JFileChooser scriptFileChooser;
     private javax.swing.JLabel scriptLabel;
-    public static javax.swing.JTextField scriptTextField;
+    private javax.swing.JTextField scriptTextField;
     // End of variables declaration//GEN-END:variables
 
     private void loadProperties() {
@@ -136,16 +142,15 @@ public class PythonRunPanel extends javax.swing.JPanel implements DocumentListen
         }
     }
 
-    public static void setProperties(PythonProject project) {
-        try {
-            Properties prop = PythonUtility.getProperties(project, false);
-            prop.setProperty("nbproject.run.script", scriptTextField.getText());
-            prop.setProperty("nbproject.run.params", paramsTextField.getText());
-            prop.store(new FileWriter(FileUtil.toFile(project.getProjectDirectory()
-                    .getFileObject("nbproject/project.properties"))), null);
-        } catch (IOException ex) {
-            Exceptions.printStackTrace(ex);
+    Map<String, String> propertyChanges() {
+        Map<String, String> changed = new LinkedHashMap<>();
+        if (!scriptTextField.getText().equals(initialScript)) {
+            changed.put("nbproject.run.script", scriptTextField.getText());
         }
+        if (!paramsTextField.getText().equals(initialParams)) {
+            changed.put("nbproject.run.params", paramsTextField.getText());
+        }
+        return changed;
     }
 
     void markChange() {

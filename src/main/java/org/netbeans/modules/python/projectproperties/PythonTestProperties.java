@@ -33,7 +33,9 @@ public class PythonTestProperties
     @Override
     public JComponent createComponent(ProjectCustomizer.Category category,
             Lookup lkp) {
-        return new PythonTestPanel(lkp.lookup(PythonProject.class));
+        PythonTestPanel panel = new PythonTestPanel(lkp.lookup(PythonProject.class));
+        lkp.lookup(PythonCustomizerProvider.DialogEdits.class).addPage(panel::propertyChanges);
+        return panel;
     }
 
 }

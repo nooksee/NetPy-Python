@@ -1,14 +1,13 @@
 package org.netbeans.modules.python.projectproperties;
 
-import java.io.FileWriter;
 import java.io.IOException;
+import java.util.Map;
 import java.util.Properties;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import org.netbeans.modules.python.PythonUtility;
 import org.netbeans.modules.python.project.PythonProject;
 import org.netbeans.modules.python.project.PythonProjectStateHandler;
-import org.openide.filesystems.FileUtil;
 import org.openide.util.Exceptions;
 
 /**
@@ -18,6 +17,7 @@ import org.openide.util.Exceptions;
 public class PythonPdocPanel extends javax.swing.JPanel implements DocumentListener {
 
     private static final long serialVersionUID = 1L;
+    private final String initialParams;
 
     PythonProject project;
 
@@ -27,8 +27,9 @@ public class PythonPdocPanel extends javax.swing.JPanel implements DocumentListe
     public PythonPdocPanel(PythonProject project) {
         initComponents();
         this.project = project;
-        pdocParamsTextField.getDocument().addDocumentListener(this);
         loadProperties();
+        initialParams = pdocParamsTextField.getText();
+        pdocParamsTextField.getDocument().addDocumentListener(this);
     }
 
     /**
@@ -73,7 +74,7 @@ public class PythonPdocPanel extends javax.swing.JPanel implements DocumentListe
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JLabel pdocParamsLabel;
-    public static javax.swing.JTextField pdocParamsTextField;
+    private javax.swing.JTextField pdocParamsTextField;
     // End of variables declaration//GEN-END:variables
 
     private void loadProperties() {
@@ -86,15 +87,9 @@ public class PythonPdocPanel extends javax.swing.JPanel implements DocumentListe
         }
     }
 
-    public static void setProperties(PythonProject project) {
-        try {
-            Properties prop = PythonUtility.getProperties(project, false);
-            prop.setProperty("nbproject.pdoc.params", pdocParamsTextField.getText());
-            prop.store(new FileWriter(FileUtil.toFile(project.getProjectDirectory()
-                    .getFileObject("nbproject/project.properties"))), null);
-        } catch (IOException ex) {
-            Exceptions.printStackTrace(ex);
-        }
+    Map<String, String> propertyChanges() {
+        String params = pdocParamsTextField.getText();
+        return params.equals(initialParams) ? Map.of() : Map.of("nbproject.pdoc.params", params);
     }
 
     void markChange() {

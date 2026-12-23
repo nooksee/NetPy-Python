@@ -7,7 +7,12 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
+import java.util.WeakHashMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 import org.apache.commons.io.FilenameUtils;
 import org.netbeans.api.extexecution.ExecutionService;
@@ -25,6 +30,7 @@ import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
 import org.openide.loaders.DataObjectNotFoundException;
 import org.openide.util.Exceptions;
+import org.openide.util.RequestProcessor;
 
 /**
  *
@@ -33,6 +39,37 @@ import org.openide.util.Exceptions;
 public class PythonGenerateTest {
 
     public static final Logger LOG = Logger.getLogger(PythonGenerateTest.class.getName());
+    private static final RequestProcessor CHECKS = new RequestProcessor("Pynguin availability", 2);
+    private static final long FRESH = TimeUnit.SECONDS.toNanos(15);
+    private static final Map<Project, Availability> AVAILABILITY = new WeakHashMap<>();
+
+    private record Availability(long time, CompletableFuture<Boolean> result) {
+    }
+
+    private static synchronized CompletableFuture<Boolean> availability(Project project) {
+        Availability old = AVAILABILITY.get(project);
+        long now = System.nanoTime();
+        if (old != null && (!old.result().isDone() || now - old.time() < FRESH)) {
+            return old.result();
+        }
+        CompletableFuture<Boolean> result = CompletableFuture.supplyAsync(
+                () -> Bundle.CTL_PynguinInstalled().equals(pynguinStatus(project)), CHECKS)
+                .exceptionally(error -> false);
+        AVAILABILITY.put(project, new Availability(now, result));
+        return result;
+    }
+
+    public static void checkPynguin(Project project, Consumer<Boolean> callback) {
+        availability(project).handle((available, error) -> {
+            callback.accept(error == null && Boolean.TRUE.equals(available));
+            return null;
+        });
+    }
+
+    /** The Create Tests chooser asks on the event thread. An unknown check is not availability. */
+    public static boolean isPynguinAvailable(Project project) {
+        return availability(project).getNow(false);
+    }
 
     public static void runAction(DataObject context) {
         FileObject primaryFile = context.getPrimaryFile();
@@ -62,6 +99,9 @@ public class PythonGenerateTest {
                 }
 
                 SourceGroup[] testSourceGroups = ProjectUtils.getSources(owner).getSourceGroups("testsources");
+                if (testSourceGroups.length == 0) {
+                    return;
+                }
                 String testClassName = FilenameUtils
                         .removeExtension(FileUtil
                                 .getRelativePath(owner.getProjectDirectory(), primaryFile)) + "Test.py";
@@ -138,7 +178,7 @@ public class PythonGenerateTest {
                 "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('pynguin') else 1)")
                 .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         try {
-            if (!process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+            if (!process.waitFor(5, TimeUnit.SECONDS)) {
                 process.destroyForcibly();
                 throw new IOException("Pynguin availability check timed out");
             }

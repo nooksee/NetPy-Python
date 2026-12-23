@@ -4,7 +4,6 @@ import java.awt.Component;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -104,10 +103,7 @@ public class PythonProjectWizardIterator
         String python = (String) wiz.getProperty("python");
         if (!venv.isEmpty()) {
             Project owner = FileOwnerQuery.getOwner(dir);
-            Properties prop = PythonUtility.getProperties(owner, false);
-            prop.setProperty("nbproject.virtualmanager", venv);
-            prop.store(new FileWriter(FileUtil.toFile(owner.getProjectDirectory()
-                    .getFileObject("nbproject/project.properties"))), null);
+            PythonUtility.updateProjectProperties(owner, java.util.Map.of("nbproject.virtualmanager", venv));
             PythonCreateVEnvAction.createEnv((PythonProject) owner, python, venv,
                     () -> selectCreatedEnvironment(owner));
         }
@@ -119,13 +115,8 @@ public class PythonProjectWizardIterator
 
     static void selectCreatedEnvironment(Project owner) {
         try {
-            Properties properties = PythonUtility.getProperties(owner, true);
-            properties.setProperty("nbproject.python_path", PythonUtility.normalizeVenvPath(
-                    FileUtil.toFile(owner.getProjectDirectory()).toPath()));
-            try (FileWriter writer = new FileWriter(FileUtil.toFile(owner.getProjectDirectory()
-                    .getFileObject("nbproject/project.properties")))) {
-                properties.store(writer, null);
-            }
+            PythonUtility.updateProjectProperties(owner, java.util.Map.of("nbproject.python_path",
+                    PythonUtility.normalizeVenvPath(FileUtil.toFile(owner.getProjectDirectory()).toPath())));
             org.netbeans.modules.python.project.PythonProjectProblemProvider provider = owner.getLookup()
                     .lookup(org.netbeans.modules.python.project.PythonProjectProblemProvider.class);
             if (provider != null) { provider.fireProblemsChange(); }
@@ -225,6 +216,12 @@ public class PythonProjectWizardIterator
             while ((entry = str.getNextEntry()) != null) {
                 if (entry.isDirectory()) {
                     FileUtil.createFolder(projectRoot, entry.getName());
+                } else if ("nbproject/project.properties".equals(entry.getName())) {
+                    Properties settings = new Properties();
+                    settings.load(str);
+                    // This pattern belongs to the bundled unittest template, not to pytest.
+                    settings.remove("nbproject.test.params", "-p *Test.py");
+                    PythonUtility.createNewProjectTestProperties(projectRoot, settings);
                 } else {
                     FileObject fo = FileUtil.createData(projectRoot, entry.getName());
                     if ("nbproject/project.xml".equals(entry.getName())) {

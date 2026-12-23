@@ -33,7 +33,9 @@ public class PythonBuildProperties
     @Override
     public JComponent createComponent(ProjectCustomizer.Category category,
             Lookup lkp) {
-        return new PythonBuildPanel(lkp.lookup(PythonProject.class));
+        PythonBuildPanel panel = new PythonBuildPanel(lkp.lookup(PythonProject.class));
+        lkp.lookup(PythonCustomizerProvider.DialogEdits.class).addPage(panel::propertyChanges);
+        return panel;
     }
 
 }

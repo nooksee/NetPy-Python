@@ -33,7 +33,9 @@ public class PythonRunProperties
     @Override
     public JComponent createComponent(ProjectCustomizer.Category category,
             Lookup lkp) {
-        return new PythonRunPanel(lkp.lookup(PythonProject.class));
+        PythonRunPanel panel = new PythonRunPanel(lkp.lookup(PythonProject.class));
+        lkp.lookup(PythonCustomizerProvider.DialogEdits.class).addPage(panel::propertyChanges);
+        return panel;
     }
 
 }

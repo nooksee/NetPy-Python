@@ -13,6 +13,7 @@ import javax.swing.JComponent;
 import javax.swing.event.ChangeListener;
 import org.apache.commons.io.IOUtils;
 import org.netbeans.api.templates.TemplateRegistration;
+import org.netbeans.modules.python.PythonUtility;
 import org.netbeans.spi.project.ui.support.ProjectChooser;
 import org.openide.WizardDescriptor;
 import org.openide.filesystems.FileObject;
@@ -67,6 +68,7 @@ public class PythonExtSourceProjectWizardIterator implements WizardDescriptor./*
                     Charset.defaultCharset());
             dir.refresh();
         }
+        PythonUtility.createNewProjectTestProperties(dir, new java.util.Properties());
 
         // Open the chosen folder only. Nested folders that look like projects are not opened:
         // opening one writes nbproject/ into it, and a folder of existing sources may hold

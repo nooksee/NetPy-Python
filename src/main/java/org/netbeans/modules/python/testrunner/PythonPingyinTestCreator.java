@@ -1,6 +1,7 @@
 package org.netbeans.modules.python.testrunner;
 
 import org.netbeans.api.project.FileOwnerQuery;
+import org.netbeans.api.project.ProjectUtils;
 import org.netbeans.modules.gsf.testrunner.api.TestCreatorProvider;
 import org.netbeans.modules.python.project.PythonProject;
 import org.netbeans.modules.python.actions.PythonGenerateTest;
@@ -26,7 +27,9 @@ public class PythonPingyinTestCreator extends TestCreatorProvider {
             return false;
         }
         return activatedFOs.length == 1 && !activatedFOs[0].isFolder()
-                && FileOwnerQuery.getOwner(activatedFOs[0]) instanceof PythonProject;
+                && FileOwnerQuery.getOwner(activatedFOs[0]) instanceof PythonProject project
+                && ProjectUtils.getSources(project).getSourceGroups("testsources").length > 0
+                && PythonGenerateTest.isPynguinAvailable(project);
     }
 
     @Override
