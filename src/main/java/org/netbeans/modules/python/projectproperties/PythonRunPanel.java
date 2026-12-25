@@ -145,7 +145,8 @@ public class PythonRunPanel extends javax.swing.JPanel implements DocumentListen
     Map<String, String> propertyChanges() {
         Map<String, String> changed = new LinkedHashMap<>();
         if (!scriptTextField.getText().equals(initialScript)) {
-            changed.put("nbproject.run.script", scriptTextField.getText());
+            changed.put("nbproject.run.script",
+                    PythonUtility.projectPathValue(project.getProjectDirectory(), scriptTextField.getText()));
         }
         if (!paramsTextField.getText().equals(initialParams)) {
             changed.put("nbproject.run.params", paramsTextField.getText());

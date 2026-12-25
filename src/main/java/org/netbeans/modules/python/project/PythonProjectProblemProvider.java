@@ -10,7 +10,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ui.OpenProjects;
 import org.openide.filesystems.FileObject;
-import org.openide.filesystems.FileUtil;
 import org.netbeans.modules.python.PythonUtility;
 import org.netbeans.modules.python.projectproperties.PythonCustomizerProvider;
 import org.netbeans.spi.project.ui.ProjectProblemResolver;
@@ -52,12 +51,8 @@ public class PythonProjectProblemProvider implements ProjectProblemsProvider {
 
             @Override
             public boolean hasTests() throws IOException {
-                String configured = PythonUtility.getProperties(project, false).getProperty("nbproject.test.dir", "");
-                FileObject folder = configured.isBlank() ? project.getProjectDirectory().getFileObject("tests")
-                        : new java.io.File(configured).isAbsolute()
-                                ? FileUtil.toFileObject(FileUtil.normalizeFile(new java.io.File(configured)))
-                                : project.getProjectDirectory().getFileObject(configured);
-                return hasPythonTests(folder);
+                String configured = PythonUtility.getProperties(project, false).getProperty("nbproject.test.dir");
+                return hasPythonTests(PythonUtility.projectTestsFolder(project.getProjectDirectory(), configured));
             }
 
             @Override public boolean customizerNotifiesProblems() { return true; }

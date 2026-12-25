@@ -115,8 +115,10 @@ public class PythonProjectWizardIterator
 
     static void selectCreatedEnvironment(Project owner) {
         try {
+            FileObject directory = owner.getProjectDirectory();
             PythonUtility.updateProjectProperties(owner, java.util.Map.of("nbproject.python_path",
-                    PythonUtility.normalizeVenvPath(FileUtil.toFile(owner.getProjectDirectory()).toPath())));
+                    PythonUtility.projectPathValue(directory,
+                            PythonUtility.normalizeVenvPath(FileUtil.toFile(directory).toPath()))));
             org.netbeans.modules.python.project.PythonProjectProblemProvider provider = owner.getLookup()
                     .lookup(org.netbeans.modules.python.project.PythonProjectProblemProvider.class);
             if (provider != null) { provider.fireProblemsChange(); }

@@ -31,9 +31,7 @@ public class PythonProjectWizardIteratorTest {
         try (var input = Files.newInputStream(directory.resolve("nbproject/project.properties"))) { saved.load(input); }
         assertEquals("keep", saved.getProperty("custom.setting"));
         assertEquals("venv", saved.getProperty("nbproject.virtualmanager"));
-        String expected = org.openide.util.Utilities.isWindows()
-                ? directory.resolve(".venv\\Scripts\\python.exe").toString()
-                : directory.resolve(".venv/bin/python").toString();
+        String expected = org.openide.util.Utilities.isWindows() ? ".venv/Scripts/python.exe" : ".venv/bin/python";
         assertEquals(expected, saved.getProperty("nbproject.python_path"));
     }
 }

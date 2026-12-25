@@ -5,10 +5,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.junit.rules.TestRule;
+import org.netbeans.api.project.Project;
+import org.netbeans.modules.python.testrunner.TestRuntime;
+import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileUtil;
+import org.openide.util.Lookup;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -21,6 +28,7 @@ public class PythonPoetryWizardIteratorTest {
 
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
+    @Rule public final TestRule syntheticServices = new TestRuntime.IsolatedServices();
 
     private Path interpreter(String name, boolean available) throws IOException {
         Path interpreter = tmp.getRoot().toPath().resolve(name);
@@ -107,7 +115,35 @@ public class PythonPoetryWizardIteratorTest {
         String source = Files.readString(Path.of(
                 "src/main/java/org/netbeans/modules/python/projectsample/PythonPoetryWizardIterator.java"));
         assertTrue(source.contains("final String python = (String) wiz.getProperty(\"python\");"));
-        assertTrue(source.contains("PythonUtility.getPoetryPythonPath(python, owner.getProjectDirectory())"));
-        assertTrue(source.contains(".getFileObject(\"nbproject/project.properties\")"));
+        assertTrue(source.contains("saveProjectInterpreter(owner, python);"));
+        assertTrue(source.contains("getPoetryPythonPath(python, project)"));
+    }
+
+    @Test
+    public void interpreterWriterKeepsTheProjectVenvRelativeAndTheFallbackAbsolute() throws Exception {
+        Path root = tmp.newFolder("project with spaces").toPath();
+        Path settings = Files.createDirectory(root.resolve("nbproject")).resolve("project.properties");
+        String untouched = "# keep\r\nnbproject.test.runner : pytest\r\n";
+        Files.writeString(settings, untouched);
+        Path chosen = tmp.newFile("chosen-python").toPath();
+        Files.writeString(chosen, "#!/bin/sh\nprintf '%s\\n' \"$PWD/.venv (Activated)\"\n");
+        assertTrue(chosen.toFile().setExecutable(true));
+        FileUtil.refreshFor(root.toFile());
+        FileObject folder = FileUtil.toFileObject(root.toFile());
+        assertNotNull(folder);
+        Project owner = new Project() {
+            @Override public FileObject getProjectDirectory() { return folder; }
+            @Override public Lookup getLookup() { return Lookup.EMPTY; }
+        };
+        PythonPoetryWizardIterator.saveProjectInterpreter(owner, chosen.toString());
+        Properties saved = new Properties();
+        try (var in = Files.newInputStream(settings)) { saved.load(in); }
+        String expected = org.openide.util.Utilities.isWindows() ? ".venv/Scripts/python.exe" : ".venv/bin/python";
+        assertEquals(expected, saved.getProperty("nbproject.python_path"));
+        Files.writeString(chosen, "#!/bin/sh\nexit 0\n");
+        PythonPoetryWizardIterator.saveProjectInterpreter(owner, chosen.toString());
+        try (var in = Files.newInputStream(settings)) { saved.load(in); }
+        assertEquals(chosen.toString(), saved.getProperty("nbproject.python_path"));
+        assertTrue(Files.readString(settings).contains(untouched));
     }
 }

@@ -1,10 +1,8 @@
 package org.netbeans.modules.python;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.Properties;
 import javax.swing.event.ChangeListener;
-import org.apache.commons.lang3.StringUtils;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.project.ProjectInformation;
 import org.netbeans.api.project.ProjectUtils;
@@ -13,7 +11,6 @@ import org.netbeans.api.project.Sources;
 import org.netbeans.api.project.ui.OpenProjects;
 import org.netbeans.spi.project.support.GenericSources;
 import org.openide.filesystems.FileObject;
-import org.openide.filesystems.FileUtil;
 import org.openide.util.ChangeSupport;
 import org.openide.util.Exceptions;
 
@@ -46,10 +43,9 @@ public class PythonSources implements Sources {
             }
             try {
                 Properties prop = PythonUtility.getProperties(project, false);
-                String tfo = prop.getProperty("nbproject.test.dir", "tests");
                 ProjectInformation information = ProjectUtils.getInformation(project);
-                FileObject fo = StringUtils.equalsAny(tfo, "", "tests") ? project.getProjectDirectory()
-                        .getFileObject("tests") : FileUtil.toFileObject(new File(tfo));
+                FileObject fo = PythonUtility.projectTestsFolder(project.getProjectDirectory(),
+                        prop.getProperty("nbproject.test.dir"));
 
                 return fo == null ? new SourceGroup[0] : new SourceGroup[]{GenericSources.group(project, fo,
                     "Tests", "Tests", information.getIcon(),

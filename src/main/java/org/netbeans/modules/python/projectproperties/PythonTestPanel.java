@@ -310,7 +310,10 @@ public class PythonTestPanel extends javax.swing.JPanel implements DocumentListe
     }
 
     Map<String, String> propertyChanges() {
-        return changes(initial, values(), paramsEdited, testGeneratorPanel.isVisible());
+        Map<String, String> changed = changes(initial, values(), paramsEdited, testGeneratorPanel.isVisible());
+        changed.computeIfPresent("nbproject.test.dir",
+                (key, value) -> PythonUtility.projectPathValue(project.getProjectDirectory(), value));
+        return changed;
     }
 
     private Map<String, String> values() {

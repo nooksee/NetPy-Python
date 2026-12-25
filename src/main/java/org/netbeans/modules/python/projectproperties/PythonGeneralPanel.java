@@ -3,8 +3,8 @@ package org.netbeans.modules.python.projectproperties;
 import com.electronwill.nightconfig.core.file.FileConfig;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Paths;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Properties;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -176,23 +176,11 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
 
     private void loadInterpreters(boolean isPoetry) throws IOException {
         FileObject projectDirectory = project.getProjectDirectory();
-        FileObject fileObjectW = projectDirectory
-                .getFileObject(".venv\\Scripts\\python", "exe");
-        FileObject fileObjectP = projectDirectory
-                .getFileObject(".venv/bin/python");
-        HashSet<Pair> pyPlat = new HashSet();
-        if (fileObjectW != null) {
-//                    pythonComboBox.addItem(Pair.of("(.venv) " + PythonUtility
-//                            .getVersion(fileObjectW.getPath()), fileObjectW.getPath()));
-            pyPlat.add(Pair.of("(.venv) " + PythonUtility
-                    .getVersion(Paths.get(fileObjectW.getPath()).toString()), Paths.get(fileObjectW.getPath())
-                    .toString()));
-        } else if (fileObjectP != null) {
-//                    pythonComboBox.addItem(Pair.of("(.venv) " + PythonUtility
-//                            .getVersion(fileObjectP.getPath()), fileObjectP.getPath()));
-            pyPlat.add(Pair.of("(.venv) " + PythonUtility
-                    .getVersion(Paths.get(fileObjectP.getPath()).toString()),
-                    Paths.get(fileObjectP.getPath()).toString()));
+        File projectFolder = FileUtil.toFile(projectDirectory);
+        String venvPython = projectFolder == null ? null : PythonUtility.normalizeVenvPath(projectFolder.toPath());
+        HashSet<Pair<String, String>> pyPlat = new HashSet<>();
+        if (venvPython != null && new File(venvPython).isFile()) {
+            pyPlat.add(Pair.of("(.venv) " + PythonUtility.getVersion(venvPython), venvPython));
         } else if (isPoetry) {
             String lspPythonExe = PythonUtility.getLspPythonExe();
             String poetryPythonPath = PythonUtility.getPoetryPythonPath(lspPythonExe, project.getProjectDirectory());
@@ -202,25 +190,28 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
 
         }
         Properties prop = PythonUtility.getProperties(project, false);
-        Object python_path = prop.get("nbproject.python_path");
-        if (python_path != null && !python_path.toString().isEmpty()) {
-//                    pythonComboBox.addItem(Pair.of(PythonUtility
-//                            .getVersion(python_path.toString()), python_path.toString()));
-            pyPlat.add(Pair.of(PythonUtility
-                    .getVersion(python_path.toString()), python_path.toString()));
+        String stored = prop.getProperty("nbproject.python_path");
+        var resolved = PythonUtility.resolveProjectPath(projectDirectory, stored);
+        Pair<String, String> selected = null;
+        if (stored != null && !stored.isBlank()) {
+            String pythonPath = resolved == null ? stored : resolved.toString();
+            selected = pyPlat.stream().filter(pair -> pythonPath.equals(pair.second())).findFirst().orElse(null);
+            if (selected == null) {
+                selected = Pair.of(PythonUtility.getVersion(pythonPath), pythonPath);
+                pyPlat.add(selected);
+            }
         }
-        for (Pair pair : pyPlat) {
-            //FIXME #57 Need work here
+        for (Pair<String, String> pair : pyPlat) {
             pythonComboBox.addItem(pair);
         }
         for (Quartet<String, String, String, Boolean> pythonExe : PythonPlatformManager.getPythonExes()) {
             String exe = pythonExe.getValue1();
-            Pair<String, String> of = Pair.of(pythonExe.getValue0(), exe);
-            if (exe.equals(python_path)) {
-                pythonComboBox.setSelectedItem(of);
-                continue;
+            if (selected == null || !exe.equals(selected.second())) {
+                pythonComboBox.addItem(Pair.of(pythonExe.getValue0(), exe));
             }
-            pythonComboBox.addItem(of);
+        }
+        if (selected != null) {
+            pythonComboBox.setSelectedItem(selected);
         }
     }
 
@@ -236,10 +227,13 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
     }
 
     void setProperties() {
+        if (!hasChanges()) {
+            return;
+        }
         Object selectedItem = pythonComboBox.getSelectedItem();
         try {
-            File toFile = FileUtil.toFile(project.getProjectDirectory()
-                    .getFileObject("pyproject.toml"));
+            FileObject pyproject = project.getProjectDirectory().getFileObject("pyproject.toml");
+            File toFile = pyproject == null ? null : FileUtil.toFile(pyproject);
 //        try (FileConfig conf = FileConfig.of(toFile)) {
             String projectName = projectNameTextField.getText();
             String version = versionTextField.getText();
@@ -271,11 +265,18 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
                 PythonUtility.processExecutor(cmd, "Update Properties");
             }
 
-            PythonUtility.updateProjectProperties(project, java.util.Map.of("nbproject.python_path",
-                    selectedItem != null ? ((Pair) selectedItem).second().toString() : ""));
+            String interpreter = interpreterPath(selectedItem);
+            if (!Objects.equals(interpreter, interpreterPath(initial.interpreter()))) {
+                PythonUtility.updateProjectProperties(project, java.util.Map.of("nbproject.python_path",
+                        PythonUtility.projectPathValue(project.getProjectDirectory(), interpreter)));
+            }
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
         }
+    }
+
+    private String interpreterPath(Object item) {
+        return item == null ? "" : ((Pair) item).second().toString();
     }
 
     @Override

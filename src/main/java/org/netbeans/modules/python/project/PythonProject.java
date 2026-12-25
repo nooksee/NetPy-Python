@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Properties;
 import javax.swing.Action;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
@@ -446,6 +445,13 @@ public class PythonProject implements Project {
 
         PythonProject project;
 
+        private FileObject runScript() throws IOException {
+            String configured = PythonUtility.getProperties(project, false).getProperty("nbproject.run.script");
+            FileObject file = configured == null ? projectDir.getFileObject("main.py")
+                    : PythonUtility.projectPathObject(projectDir, configured);
+            return file != null && file.isData() ? file : null;
+        }
+
         public PythonActionProvider(PythonProject project) {
             this.project = project;
         }
@@ -497,19 +503,14 @@ public class PythonProject implements Project {
                     break;
                 case ActionProvider.COMMAND_RUN:
                     try {
-                    Properties prop = PythonUtility.getProperties(/*FileOwnerQuery
-                            .getOwner(projectDir)*/project, false);
-                    Object get = prop.getProperty("nbproject.run.script");
-                    PythonRun.runAction(project, get != null
-                            ? DataObject.find(FileUtil.toFileObject(new File(get
-                                    .toString())))
-                            : DataObject.find(projectDir.getFileObject("main.py")), false);
-                } catch (DataObjectNotFoundException ex) {
-                    Exceptions.printStackTrace(ex);
-                } catch (IOException ex) {
-                    Exceptions.printStackTrace(ex);
-                }
-                break;
+                        FileObject script = runScript();
+                        if (script != null) {
+                            PythonRun.runAction(project, DataObject.find(script), false);
+                        }
+                    } catch (IOException ex) {
+                        Exceptions.printStackTrace(ex);
+                    }
+                    break;
                 case ActionProvider.COMMAND_TEST:
                     try {
                     SourceGroup[] sourceGroups = ProjectUtils.getSources(/*FileOwnerQuery
@@ -539,19 +540,14 @@ public class PythonProject implements Project {
                     break;
                 case ActionProvider.COMMAND_DEBUG:
                     try {
-                    Properties prop = PythonUtility.getProperties(/*FileOwnerQuery
-                            .getOwner(projectDir)*/project, false);
-                    Object get = prop.getProperty("nbproject.run.script");
-                    PythonDebugger.startDebugger(project, get != null
-                            ? DataObject.find(FileUtil.toFileObject(new File(get
-                                    .toString())))
-                            : DataObject.find(projectDir.getFileObject("main.py")), true);
-                } catch (DataObjectNotFoundException ex) {
-                    Exceptions.printStackTrace(ex);
-                } catch (IOException ex) {
-                    Exceptions.printStackTrace(ex);
-                }
-                break;
+                        FileObject script = runScript();
+                        if (script != null) {
+                            PythonDebugger.startDebugger(project, DataObject.find(script), true);
+                        }
+                    } catch (IOException ex) {
+                        Exceptions.printStackTrace(ex);
+                    }
+                    break;
                 case ActionProvider.COMMAND_DEBUG_SINGLE:
                     PythonDebugger.startDebugger(project, lkp.lookup(DataObject.class), true);
                     break;
@@ -577,17 +573,12 @@ public class PythonProject implements Project {
                     FileObject fo = lookup.lookup(DataObject.class).getPrimaryFile();
                     return !fo.isFolder() && fo.getMIMEType().equals(PythonUtility.PYTHON_MIME_TYPE);
                 case ActionProvider.COMMAND_RUN:
-                    Properties prop = null;
                     try {
-                        prop = PythonUtility.getProperties(/*FileOwnerQuery.getOwner(projectDir)*/project, false);
+                        return runScript() != null;
                     } catch (IOException ex) {
                         Exceptions.printStackTrace(ex);
+                        return false;
                     }
-                    return projectDir.getFileObject("main.py") != null
-                            || (prop.getProperty("nbproject.run.script") != null
-                            && FileUtil.toFileObject(new File(prop
-                                    .getProperty("nbproject.run.script")
-                                    .toString())) != null);
                 case ActionProvider.COMMAND_BUILD:
                     return projectDir.getFileObject("pyproject.toml") != null
                             || projectDir.getFileObject("setup.py") != null

@@ -2,7 +2,6 @@ package org.netbeans.modules.python.projectsample;
 
 import java.awt.Component;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.text.MessageFormat;
 import java.util.Enumeration;
@@ -112,13 +111,7 @@ public class PythonPoetryWizardIterator implements WizardDescriptor./*Progress*/
         }
 
         Project owner = FileOwnerQuery.getOwner(dir);
-        Properties prop = PythonUtility.getProperties(owner, true);
-        prop.setProperty("nbproject.python_path",
-                PythonUtility.getPoetryPythonPath(python, owner.getProjectDirectory()));
-        try (FileWriter writer = new FileWriter(FileUtil.toFile(owner.getProjectDirectory()
-                .getFileObject("nbproject/project.properties")))) {
-            prop.store(writer, null);
-        }
+        saveProjectInterpreter(owner, python);
 
         FileObject configFile = FileUtil.getConfigFile("Templates/Python/Python.py");
         DataObject dtemplate = DataObject.find(configFile);
@@ -126,6 +119,13 @@ public class PythonPoetryWizardIterator implements WizardDescriptor./*Progress*/
 
         resultSet.add(createFromTemplate.getPrimaryFile());
         return resultSet;
+    }
+
+    static void saveProjectInterpreter(Project owner, String python) throws IOException {
+        FileObject project = owner.getProjectDirectory();
+        String interpreter = PythonUtility.getPoetryPythonPath(python, project);
+        PythonUtility.updateProjectProperties(owner, java.util.Map.of("nbproject.python_path",
+                PythonUtility.projectPathValue(project, interpreter)));
     }
 
     @Messages({

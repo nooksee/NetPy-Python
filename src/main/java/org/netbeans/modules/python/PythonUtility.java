@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -239,6 +240,100 @@ public class PythonUtility {
         return normalizeVenvPath(PYLSP_VENV_DIR.toPath());
     }
 
+    /** Resolve in the owning project, not the IDE's working directory. */
+    public static Path resolveProjectPath(FileObject projectDirectory, String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            Path path = Path.of(value);
+            if (path.isAbsolute()) {
+                return path;
+            }
+            File root = FileUtil.toFile(projectDirectory);
+            // A Windows drive-relative path is not a project-relative path.
+            return root == null || path.getRoot() != null ? null : root.toPath().resolve(path);
+        } catch (InvalidPathException ex) {
+            return null;
+        }
+    }
+
+    /** Use lexical containment; a venv launcher can itself link outside the project. */
+    public static String projectPathValue(FileObject projectDirectory, String value) {
+        Path path = resolveProjectPath(projectDirectory, value);
+        File rootFolder = FileUtil.toFile(projectDirectory);
+        if (path == null || rootFolder == null) {
+            return value;
+        }
+        Path root = rootFolder.toPath().normalize();
+        Path normalized = path.normalize();
+        if (!normalized.startsWith(root)) {
+            return stableOutsidePath(root, path).toString();
+        }
+        // Do not collapse ".." across a link. Keep the original path segments
+        // when simplifying might change what the user chose.
+        if (!path.equals(normalized) && !samePath(path, normalized)) {
+            return path.startsWith(root) && path.getNameCount() > root.getNameCount()
+                    ? path.subpath(root.getNameCount(), path.getNameCount()).toString().replace(File.separatorChar, '/')
+                    : path.toString();
+        }
+        Path relative = root.relativize(normalized);
+        return relative.toString().isEmpty() ? "." : relative.toString().replace(File.separatorChar, '/');
+    }
+
+    private static Path stableOutsidePath(Path root, Path path) {
+        int end = path.getNameCount();
+        while (end > 0 && !path.getName(end - 1).toString().equals("..")) {
+            end--;
+        }
+        if (end == 0) {
+            return path;
+        }
+        // Resolve only through the last parent traversal. The remaining names can
+        // include a launcher link and must keep their original spelling.
+        Path prefix = path.getRoot().resolve(path.subpath(0, end));
+        try {
+            Path real = prefix.toRealPath();
+            if (real.startsWith(root.toRealPath())) {
+                return path;
+            }
+            return end == path.getNameCount() ? real : real.resolve(path.subpath(end, path.getNameCount()));
+        } catch (IOException ex) {
+            // There is no verified shorter spelling for this path.
+            return path;
+        }
+    }
+
+    private static boolean samePath(Path path, Path normalized) {
+        try {
+            return Files.isSameFile(path, normalized);
+        } catch (IOException ex) {
+            return false;
+        }
+    }
+
+    public static FileObject projectPathObject(FileObject projectDirectory, String value) {
+        Path path = resolveProjectPath(projectDirectory, value);
+        if (path == null) {
+            return null;
+        }
+        Path normalized = path.normalize();
+        if (!path.equals(normalized) && !samePath(path, normalized)) {
+            try {
+                normalized = path.toRealPath();
+            } catch (IOException ex) {
+                return null;
+            }
+        }
+        return FileUtil.toFileObject(FileUtil.normalizeFile(normalized.toFile()));
+    }
+
+    public static FileObject projectTestsFolder(FileObject projectDirectory, String value) {
+        FileObject folder = value == null || value.isBlank()
+                ? projectDirectory.getFileObject("tests") : projectPathObject(projectDirectory, value);
+        return folder != null && folder.isFolder() ? folder : null;
+    }
+
     public static String getProjectPythonExe(FileObject fileObject)
             throws IOException {
         if (fileObject != null) {
@@ -250,13 +345,20 @@ public class PythonUtility {
                     File toFile = FileUtil.toFile(fileObject1);
                     Properties appProps = new Properties();
                     if (toFile != null) {
-                        appProps.load(new FileInputStream(toFile));
+                        try (var input = new FileInputStream(toFile)) {
+                            appProps.load(input);
+                        }
                         String property = appProps.getProperty("nbproject.python_path");
-                        return (property == null || property.isBlank())
-                                ? (PythonUtility.isPoetry((PythonProject) owner)
-                                /**/ ? PythonUtility.getPoetryPythonPath(PythonUtility.getLspPythonExe(),
-                                        owner.getProjectDirectory()) : getPlatformPythonExe())
-                                : /*appProps.getProperty("nbproject.python_path")*/ property;
+                        if (property == null || property.isBlank()) {
+                            return PythonUtility.isPoetry((PythonProject) owner)
+                                    ? PythonUtility.getPoetryPythonPath(PythonUtility.getLspPythonExe(),
+                                            owner.getProjectDirectory()) : getPlatformPythonExe();
+                        }
+                        Path path = resolveProjectPath(owner.getProjectDirectory(), property);
+                        if (path == null) {
+                            throw new IOException("Invalid project interpreter path: " + property);
+                        }
+                        return path.toString();
                     }
                 }
             }
