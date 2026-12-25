@@ -17,7 +17,11 @@ import org.netbeans.api.queries.VisibilityQuery;
 import org.netbeans.spi.project.ui.support.NodeFactory;
 import org.netbeans.spi.project.ui.support.NodeFactorySupport;
 import org.netbeans.spi.project.ui.support.NodeList;
+import org.openide.filesystems.FileChangeAdapter;
+import org.openide.filesystems.FileChangeListener;
 import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileRenameEvent;
+import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
 import org.openide.loaders.DataObjectNotFoundException;
 import org.openide.nodes.FilterNode;
@@ -25,6 +29,7 @@ import org.openide.nodes.Node;
 import org.openide.util.Exceptions;
 import org.openide.util.ImageUtilities;
 import org.openide.util.NbBundle;
+import org.openide.util.RequestProcessor;
 
 /**
  *
@@ -111,7 +116,7 @@ public class PythonNodes {
 
         }
 
-        private static class SourcesChildren extends FilterNode.Children implements ChangeListener {
+        private static class SourcesChildren extends CacheChildren implements ChangeListener {
 
             Project proj;
 
@@ -129,17 +134,7 @@ public class PythonNodes {
             }
 
             @Override
-            protected Node[] createNodes(Node object) {
-                List<Node> result = new ArrayList<>();
-                for (Node node : super.createNodes(object)) {
-                    if (accept(node)) {
-                        result.add(node);
-                    }
-                }
-                return result.toArray(Node[]::new);
-            }
-
-            private boolean accept(Node node) {
+            protected boolean accept(Node node) {
                 String displayName = node.getDisplayName();
                 SourceGroup[] sourceGroups = ProjectUtils.getSources(proj).getSourceGroups("testsources");
                 boolean isTest = false;
@@ -158,7 +153,7 @@ public class PythonNodes {
             @Override
             public void stateChanged(ChangeEvent ce) {
                 if (ProjectManager.getDefault().isModified(proj)) {
-                    changeOriginal(original);
+                    replaceOriginal(original);
                 }
             }
 
@@ -236,7 +231,7 @@ public class PythonNodes {
 
         }
 
-        private static class TestsChildren extends FilterNode.Children implements ChangeListener {
+        private static class TestsChildren extends CacheChildren implements ChangeListener {
 
             Project project;
 
@@ -253,17 +248,7 @@ public class PythonNodes {
             }
 
             @Override
-            protected Node[] createNodes(Node object) {
-                List<Node> result = new ArrayList<>();
-                for (Node node : super.createNodes(object)) {
-                    if (accept(node)) {
-                        result.add(node);
-                    }
-                }
-                return result.toArray(Node[]::new);
-            }
-
-            private boolean accept(Node node) {
+            protected boolean accept(Node node) {
                 return !StringUtils.equalsAny(node.getDisplayName(), PythonUtility.EXCLUDED_DIRS)
                         || VisibilityQuery.getDefault().isVisible(node.getLookup().lookup(FileObject.class));
             }
@@ -273,7 +258,7 @@ public class PythonNodes {
                 if (ProjectManager.getDefault().isModified(project)) {
                     for (SourceGroup testSourceGroup : ProjectUtils.getSources(project).getSourceGroups("testsources")) {
                         try {
-                            changeOriginal(DataObject.find(testSourceGroup.getRootFolder()).getNodeDelegate());
+                            replaceOriginal(DataObject.find(testSourceGroup.getRootFolder()).getNodeDelegate());
                         } catch (DataObjectNotFoundException ex) {
                             Exceptions.printStackTrace(ex);
                         }
@@ -283,6 +268,131 @@ public class PythonNodes {
 
         }
 
+    }
+
+    // Confine the cache rule to the logical Sources and Tests branches.
+    static class CacheChildren extends FilterNode.Children {
+
+        private volatile FolderWatch watch;
+
+        CacheChildren(Node original) {
+            super(original);
+        }
+
+        @Override
+        protected void addNotify() {
+            super.addNotify();
+            watchFolder(fileObject(original));
+        }
+
+        @Override
+        protected void removeNotify() {
+            watchFolder(null);
+            super.removeNotify();
+        }
+
+        final void replaceOriginal(Node node) {
+            org.openide.nodes.Children.MUTEX.writeAccess(() -> {
+                changeOriginal(node);
+                if (isInitialized()) {
+                    watchFolder(fileObject(original));
+                }
+            });
+        }
+
+        private void watchFolder(FileObject folder) {
+            FolderWatch current = watch;
+            if (current != null) {
+                if (current.folder.equals(folder)) {
+                    return;
+                }
+                watch = null;
+                current.folder.removeFileChangeListener(current.listener);
+            }
+            if (folder != null && folder.isFolder()) {
+                FolderWatch next = new FolderWatch(folder);
+                watch = next;
+                folder.addFileChangeListener(next.listener);
+            }
+        }
+
+        private final class FolderWatch extends FileChangeAdapter {
+
+            private final FileObject folder;
+            private final FileChangeListener listener;
+
+            FolderWatch(FileObject folder) {
+                this.folder = folder;
+                listener = FileUtil.weakFileChangeListener(this, folder);
+            }
+
+            @Override
+            public void fileRenamed(FileRenameEvent event) {
+                FileObject renamed = event.getFile();
+                String oldExtension = event.getExt();
+                String oldName = oldExtension == null || oldExtension.isEmpty()
+                        ? event.getName() : event.getName() + "." + oldExtension;
+                // Keep the current row when the cache rule did not change.
+                if (folder.equals(renamed.getParent()) && isCache(renamed, oldName, oldExtension)
+                        != isCache(renamed, renamed.getNameExt(), renamed.getExt())) {
+                    // Read original keys off the filesystem callback, including siblings without a displayed node.
+                    RequestProcessor.getDefault().post(() -> {
+                        if (watch != this) {
+                            return;
+                        }
+                        Node[] keys = original.getChildren().getNodes(true);
+                        org.openide.nodes.Children.MUTEX.writeAccess(() -> {
+                            if (watch == this) {
+                                for (Node key : keys) {
+                                    if (renamed.equals(fileObject(key))) {
+                                        refreshKey(key);
+                                        break;
+                                    }
+                                }
+                            }
+                        });
+                    });
+                }
+            }
+        }
+
+        @Override
+        protected Node[] createNodes(Node node) {
+            FileObject file = fileObject(node);
+            if (file != null && isCache(file, file.getNameExt(), file.getExt())) {
+                return new Node[0];
+            }
+            Node copy = copyNode(node);
+            return accept(copy) ? new Node[]{copy} : new Node[0];
+        }
+
+        @Override
+        protected Node copyNode(Node node) {
+            FileObject file = fileObject(node);
+            if (file != null && file.isFolder() && !node.isLeaf()) {
+                return new FilterNode(node, new CacheChildren(node));
+            }
+            return super.copyNode(node);
+        }
+
+        protected boolean accept(Node node) {
+            return true;
+        }
+
+        private static boolean isCache(FileObject file, String name, String extension) {
+            return file.isFolder() && "__pycache__".equals(name) || file.isData() && "pyc".equals(extension);
+        }
+
+        private static FileObject fileObject(Node node) {
+            FileObject file = node.getLookup().lookup(FileObject.class);
+            if (file == null) {
+                DataObject data = node.getLookup().lookup(DataObject.class);
+                if (data != null) {
+                    file = data.getPrimaryFile();
+                }
+            }
+            return file;
+        }
     }
 
     public static class PythonProjectFilesNodeFactory implements NodeFactory {
