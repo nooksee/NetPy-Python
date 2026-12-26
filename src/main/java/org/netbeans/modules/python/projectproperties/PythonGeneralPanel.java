@@ -17,6 +17,7 @@ import org.netbeans.modules.python.project.PythonProjectStateHandler;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
 import org.openide.util.Exceptions;
+import org.openide.util.NbBundle;
 import org.openide.util.Pair;
 
 /**
@@ -28,6 +29,7 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
     private static final long serialVersionUID = 1L;
     PythonProject project;
     private final Values initial;
+    private Pair<String, String> inheritedInterpreter;
 
     /**
      * Creates new form PythonGeneralPanel
@@ -174,12 +176,14 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
         }
     }
 
+    @NbBundle.Messages("CTL_InheritedInterpreter=In use (not stored): {0}")
     private void loadInterpreters(boolean isPoetry) throws IOException {
         FileObject projectDirectory = project.getProjectDirectory();
         File projectFolder = FileUtil.toFile(projectDirectory);
         String venvPython = projectFolder == null ? null : PythonUtility.normalizeVenvPath(projectFolder.toPath());
         HashSet<Pair<String, String>> pyPlat = new HashSet<>();
-        if (venvPython != null && new File(venvPython).isFile()) {
+        boolean hasProjectVenv = venvPython != null && new File(venvPython).isFile();
+        if (hasProjectVenv) {
             pyPlat.add(Pair.of("(.venv) " + PythonUtility.getVersion(venvPython), venvPython));
         } else if (isPoetry) {
             String lspPythonExe = PythonUtility.getLspPythonExe();
@@ -200,17 +204,28 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
                 selected = Pair.of(PythonUtility.getVersion(pythonPath), pythonPath);
                 pyPlat.add(selected);
             }
+        } else if (hasProjectVenv) {
+            String effective = PythonUtility.getProjectPythonExe(projectDirectory);
+            if (effective != null && !effective.isBlank()) {
+                // Keep the inherited selection distinct from choosing the project's launcher.
+                inheritedInterpreter = Pair.of(Bundle.CTL_InheritedInterpreter(PythonUtility.getVersion(effective)), effective);
+                selected = inheritedInterpreter;
+            }
         }
         for (Pair<String, String> pair : pyPlat) {
             pythonComboBox.addItem(pair);
         }
         for (Quartet<String, String, String, Boolean> pythonExe : PythonPlatformManager.getPythonExes()) {
             String exe = pythonExe.getValue1();
-            if (selected == null || !exe.equals(selected.second())) {
+            if (selected == null || selected == inheritedInterpreter || !exe.equals(selected.second())) {
                 pythonComboBox.addItem(Pair.of(pythonExe.getValue0(), exe));
             }
         }
-        if (selected != null) {
+        if (inheritedInterpreter != null) {
+            // The explicit platform entry remains available even when it uses the same executable.
+            pythonComboBox.addItem(inheritedInterpreter);
+        }
+        if (selected != null || hasProjectVenv) {
             pythonComboBox.setSelectedItem(selected);
         }
     }
@@ -238,9 +253,12 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
             String projectName = projectNameTextField.getText();
             String version = versionTextField.getText();
             String descr = descriptionTextArea.getText();
-            String py = selectedItem != null
-                    ? ">=" + StringUtils.remove(((Pair) selectedItem).first().toString(),
-                            "Python ").replace("(.venv) ", "") : "";
+            String py = "";
+            if (selectedItem != null) {
+                String versionText = selectedItem == inheritedInterpreter
+                        ? PythonUtility.getVersion(interpreterPath(selectedItem)) : ((Pair) selectedItem).first().toString();
+                py = ">=" + StringUtils.remove(versionText, "Python ").replace("(.venv) ", "");
+            }
 //            conf.load();
 //            conf.set("project.name", projectName);
 //            conf.set("project.version", version);
@@ -266,7 +284,9 @@ public class PythonGeneralPanel extends javax.swing.JPanel implements DocumentLi
             }
 
             String interpreter = interpreterPath(selectedItem);
-            if (!Objects.equals(interpreter, interpreterPath(initial.interpreter()))) {
+            boolean confirmedInherited = inheritedInterpreter != null && initial.interpreter() == inheritedInterpreter
+                    && !Objects.equals(selectedItem, inheritedInterpreter);
+            if (!Objects.equals(interpreter, interpreterPath(initial.interpreter())) || confirmedInherited) {
                 PythonUtility.updateProjectProperties(project, java.util.Map.of("nbproject.python_path",
                         PythonUtility.projectPathValue(project.getProjectDirectory(), interpreter)));
             }

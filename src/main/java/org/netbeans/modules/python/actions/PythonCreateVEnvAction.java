@@ -2,11 +2,14 @@ package org.netbeans.modules.python.actions;
 
 import java.awt.event.ActionEvent;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Logger;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
@@ -15,6 +18,7 @@ import org.netbeans.api.extexecution.ExecutionService;
 import org.netbeans.api.project.ui.ProjectProblems;
 import org.netbeans.modules.python.PythonOutputLine;
 import org.netbeans.modules.python.project.PythonProject;
+import org.netbeans.modules.python.project.PythonProjectProblemProvider;
 import org.netbeans.modules.python.PythonUtility;
 import org.openide.LifecycleManager;
 import org.openide.awt.ActionID;
@@ -102,7 +106,31 @@ public final class PythonCreateVEnvAction extends AbstractAction
         PythonProject get = lkpInfo.allInstances().stream().findFirst().get();
         try {
             createEnv(get, PythonUtility
-                    .getPlatformPythonExe(), PythonUtility.getVenv(get));
+                    .getPlatformPythonExe(), PythonUtility.getVenv(get), () -> selectCreatedEnvironment(get));
+        } catch (IOException ex) {
+            Exceptions.printStackTrace(ex);
+        }
+    }
+
+    private static void selectCreatedEnvironment(PythonProject project) {
+        var directory = project.getProjectDirectory();
+        var root = FileUtil.toFile(directory);
+        if (root == null) {
+            return;
+        }
+        Path launcher = Path.of(PythonUtility.normalizeVenvPath(root.toPath()));
+        if (!Files.isRegularFile(launcher) || !Files.isExecutable(launcher)) {
+            return;
+        }
+        try {
+            if (!launcher.toString().equals(PythonUtility.getProjectPythonExe(directory))) {
+                PythonUtility.updateProjectProperties(project, Map.of("nbproject.python_path",
+                        PythonUtility.projectPathValue(directory, launcher.toString())));
+            }
+            var provider = project.getLookup().lookup(PythonProjectProblemProvider.class);
+            if (provider != null) {
+                provider.fireProblemsChange();
+            }
         } catch (IOException ex) {
             Exceptions.printStackTrace(ex);
         }
