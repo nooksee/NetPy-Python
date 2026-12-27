@@ -6,6 +6,7 @@ import com.jediterm.terminal.ui.UIUtil;
 import com.pty4j.PtyProcess;
 import java.io.IOException;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Map;
@@ -33,6 +34,24 @@ public class PythonTerminalConnector {
             unset __netpy_venv_activation
             NETPY_VENV_RC
             """;
+
+    private static String bashActivationCommand(String activation) {
+        StringBuilder command = new StringBuilder("builtin source $'");
+        for (byte value : activation.getBytes(StandardCharsets.UTF_8)) {
+            int c = value & 0xff;
+            if (c < ' ' || c >= 127) {
+                // Do not send raw terminal control bytes through the PTY.
+                command.append('\\').append((char) ('0' + (c >> 6)))
+                        .append((char) ('0' + ((c >> 3) & 7))).append((char) ('0' + (c & 7)));
+            } else {
+                if (c == '\'' || c == '\\') {
+                    command.append('\\');
+                }
+                command.append((char) c);
+            }
+        }
+        return command.append('\'').toString();
+    }
 
     public static TtyConnector createTtyConnector(String type,
             PythonProject project) {
@@ -62,11 +81,17 @@ public class PythonTerminalConnector {
             } else {
                 String[] osShell = PythonUtility.getOsShell();
                 var projectPath = Paths.get(project.getProjectDirectory().getPath());
-                boolean bashStartup = type.equals("venv") && UIUtil.isLinux
+                boolean linuxBashVenv = type.equals("venv") && UIUtil.isLinux
                         && Files.isDirectory(Paths.get("/dev/fd")) && Paths.get(osShell[0]).endsWith("bash");
+                // POSIX Bash ignores --rcfile and reads ENV instead. Let Bash
+                // handle that startup unchanged, then send a single quoted command.
+                boolean posixBash = linuxBashVenv && (envs.containsKey("POSIXLY_CORRECT")
+                        || (":" + envs.getOrDefault("SHELLOPTS", "") + ":").contains(":posix:"));
+                boolean bashStartup = linuxBashVenv && !posixBash;
+                String activation = projectPath.resolve(".venv/bin/activate").toString();
                 if (bashStartup) {
                     command = new String[]{"/bin/sh", "-c", BASH_VENV_STARTUP,
-                        "netpy-venv", osShell[0], projectPath.resolve(".venv/bin/activate").toString()};
+                        "netpy-venv", osShell[0], activation};
                 } else if (UIUtil.isWindows) {
                     command = new String[]{osShell[0]};
                 } else if (UIUtil.isMac) {
@@ -90,7 +115,7 @@ public class PythonTerminalConnector {
                 if (!bashStartup) {
                     loggingPtyProcessTtyConnector.write(UIUtil.isWindows
                             ? projectPath.resolve(".venv\\Scripts\\activate.bat").toString()
-                            : "source " + projectPath.resolve(".venv/bin/activate").toString());
+                            : posixBash ? bashActivationCommand(activation) : "source " + activation);
                     loggingPtyProcessTtyConnector.write(new byte[]{process
                         .getEnterKeyCode()});
                 }
