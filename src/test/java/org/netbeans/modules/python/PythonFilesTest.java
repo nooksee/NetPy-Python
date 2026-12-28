@@ -10,6 +10,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -38,9 +40,23 @@ public class PythonFilesTest {
 
     @Test
     public void theUserFilesAreTheSettingsNotTheHelpers() {
-        assertEquals(List.of("settings.json", "repos.json", "platforms.json", "envs.json"), PythonFiles.USER_FILES);
+        assertEquals(List.of("settings.json", "platforms.json", "envs.json"), PythonFiles.USER_FILES);
         assertEquals(List.of("schema.json", "nb_test_runner.py", "nb_pytest_runner.py", "toml_handler.py"),
                 PythonFiles.SERVER_FILES);
+    }
+
+    @Test
+    public void legacyRepositoryFileIsNeitherSeededNorChanged() throws IOException {
+        Path folder = tmp.getRoot().toPath().resolve(".pythonlsp");
+        Path repos = folder.resolve("repos.json");
+        PythonFiles.Content content = name -> "{}";
+        assertEquals(PythonFiles.USER_FILES, PythonFiles.writeUserFiles(folder, content));
+        assertFalse(Files.exists(repos));
+        byte[] saved = "[ { \"name\": \"legacy\" } ]\r\n".getBytes(StandardCharsets.UTF_8);
+        Files.write(repos, saved);
+        Files.delete(folder.resolve("platforms.json"));
+        assertEquals(List.of("platforms.json"), PythonFiles.writeUserFiles(folder, content));
+        assertArrayEquals(saved, Files.readAllBytes(repos));
     }
 
     @Test

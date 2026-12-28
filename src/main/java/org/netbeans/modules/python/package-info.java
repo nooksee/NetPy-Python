@@ -36,18 +36,9 @@
             requireProject = false
     )
 })
-@OptionsPanelController.ContainerRegistration(
-        id = "PythonOptions",
-        categoryName = "#OptionsCategory_Name_PythonOptions",
-        iconBase = "org/netbeans/modules/python/python32.png",
-        keywords = "#OptionsCategory_Keywords_PythonOptions",
-        keywordsCategory = "PythonOptions",
-        position = 605
-)
 @NbBundle.Messages(
         value = {
             "OptionsCategory_Name_PythonOptions=Python",
-            "OptionsCategory_Keywords_PythonOptions=Python",
             "OptionsExport_LanguageTools=Formatter, linters and language server",
             "OptionsExport_InterpretersAndVariables=Interpreters and variables",
             "Python_file=Python File",
@@ -60,5 +51,4 @@ package org.netbeans.modules.python;
 
 import org.netbeans.api.templates.TemplateRegistration;
 import org.netbeans.api.templates.TemplateRegistrations;
-import org.netbeans.spi.options.OptionsPanelController;
 import org.openide.util.NbBundle;

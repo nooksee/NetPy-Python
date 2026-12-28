@@ -8,16 +8,17 @@ import org.netbeans.spi.options.OptionsPanelController;
 import org.openide.util.HelpCtx;
 import org.openide.util.Lookup;
 
-@OptionsPanelController.SubRegistration(
-        location = "PythonOptions",
-        displayName = "#AdvancedOption_DisplayName_LspServerConfigs",
-        keywords = "#AdvancedOption_Keywords_LspServerConfigs",
-        keywordsCategory = "Advanced/LspServerConfigs",
-        position = 10
+@OptionsPanelController.TopLevelRegistration(
+        id = "PythonOptions",
+        categoryName = "#OptionsCategory_Name_PythonOptions",
+        iconBase = "org/netbeans/modules/python/python32.png",
+        keywords = "#OptionsCategory_Keywords_PythonOptions",
+        keywordsCategory = "PythonOptions",
+        position = 605
 )
 @org.openide.util.NbBundle.Messages({
-    "AdvancedOption_DisplayName_LspServerConfigs=Language Server and Tools",
-    "AdvancedOption_Keywords_LspServerConfigs=PyLspServer"
+    "OptionsCategory_Name_PythonOptions=Python",
+    "OptionsCategory_Keywords_PythonOptions=Python, PyLspServer"
 })
 public final class PythonLspServerConfigsOptionsPanelController
         extends OptionsPanelController {

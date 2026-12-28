@@ -24,7 +24,6 @@ import javax.swing.ListSelectionModel;
 import javax.swing.tree.DefaultMutableTreeNode;
 import org.apache.commons.lang3.StringUtils;
 import org.javatuples.Triplet;
-import org.netbeans.api.options.OptionsDisplayer;
 import org.netbeans.api.progress.ProgressHandle;
 import org.netbeans.api.settings.ConvertAsProperties;
 import org.netbeans.modules.python.PythonUtility;
@@ -101,7 +100,6 @@ public final class PythonPackageManagerTopComponent extends TopComponent {
         packagesPanel = new javax.swing.JPanel();
         managerToolBar = new javax.swing.JToolBar();
         searchToggleButton = new javax.swing.JToggleButton();
-        repositoryButton = new javax.swing.JButton();
         libsPanel = new javax.swing.JPanel();
         webPanel = new javax.swing.JPanel();
         webActionsPanel = new javax.swing.JPanel();
@@ -126,20 +124,6 @@ public final class PythonPackageManagerTopComponent extends TopComponent {
             }
         });
         managerToolBar.add(searchToggleButton);
-
-        repositoryButton.setIcon(new javax.swing.ImageIcon(getClass().getResource("/org/netbeans/modules/python/settings.png"))); // NOI18N
-        repositoryButton.setToolTipText(org.openide.util.NbBundle.getMessage(PythonPackageManagerTopComponent.class, "PythonPackageManagerTopComponent.repositoryButton.toolTipText")); // NOI18N
-        repositoryButton.setBorder(new javax.swing.border.SoftBevelBorder(javax.swing.border.BevelBorder.RAISED));
-        repositoryButton.setFocusable(false);
-        repositoryButton.setHorizontalTextPosition(javax.swing.SwingConstants.CENTER);
-        repositoryButton.setText(org.openide.util.NbBundle.getMessage(PythonPackageManagerTopComponent.class, "PythonPackageManagerTopComponent.repositoryButton.label")); // NOI18N
-        repositoryButton.setVerticalTextPosition(javax.swing.SwingConstants.BOTTOM);
-        repositoryButton.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                repositoryButtonActionPerformed(evt);
-            }
-        });
-        managerToolBar.add(repositoryButton);
 
         libsPanel.setLayout(new java.awt.BorderLayout());
 
@@ -227,10 +211,6 @@ public final class PythonPackageManagerTopComponent extends TopComponent {
         setLayout(new java.awt.GridBagLayout());
     }// </editor-fold>//GEN-END:initComponents
 
-    private void repositoryButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_repositoryButtonActionPerformed
-        OptionsDisplayer.getDefault().open("PythonOptions/PyRepo");
-    }//GEN-LAST:event_repositoryButtonActionPerformed
-
     private void installButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_installButtonActionPerformed
         try {
             String text = installButton.getText();
@@ -288,7 +268,6 @@ public final class PythonPackageManagerTopComponent extends TopComponent {
     private javax.swing.JToolBar managerToolBar;
     private javax.swing.JLabel packageNameLabel;
     private javax.swing.JPanel packagesPanel;
-    private javax.swing.JButton repositoryButton;
     private javax.swing.JToggleButton searchToggleButton;
     private javax.swing.JComboBox<String> versionsComboBox;
     private javax.swing.JPanel webActionsPanel;
@@ -343,13 +322,6 @@ public final class PythonPackageManagerTopComponent extends TopComponent {
             Scene scene = new Scene(webView);
             jfxPanel.setScene(scene);
         });
-
-    }
-
-    public static void refresh() {
-        OutlineModel model = PythonPackagesModel.getModel();
-        outline.setModel(model);
-        outline.getOutlineModel().getTreePathSupport().addTreeWillExpandListener(new PythonTreeWillExpand());
 
     }
 
@@ -582,8 +554,7 @@ public final class PythonPackageManagerTopComponent extends TopComponent {
 
     private boolean isRoot(String toString) {
         return StringUtils.equalsAny(toString,
-                "Installed", "PyPI", "Loading")
-                || StringUtils.equalsAny(toString, PythonPackagesModel.userRepos);
+                "Installed", "PyPI", "Loading");
     }
 
 }

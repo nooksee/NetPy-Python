@@ -1,17 +1,13 @@
 package org.netbeans.modules.python.packagemanager;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.HashMap;
-import javax.swing.DefaultListModel;
 import javax.swing.JTree;
 import javax.swing.SwingWorker;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreeModel;
 import kong.unirest.Unirest;
-import org.javatuples.Quartet;
 import org.javatuples.Triplet;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -21,7 +17,6 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.parser.Parser;
 import org.jsoup.select.Elements;
-import org.netbeans.api.keyring.Keyring;
 import org.netbeans.api.progress.ProgressHandle;
 import org.netbeans.modules.python.PythonUtility;
 import org.netbeans.swing.outline.DefaultOutlineModel;
@@ -35,7 +30,6 @@ import org.openide.util.Exceptions;
 public class PythonPackagesModel {
 
     static HashMap<String, String> installedMap;
-    static String[] userRepos;
     static TreeModel model;
     static DefaultMutableTreeNode installedPackages;
 
@@ -51,8 +45,6 @@ public class PythonPackagesModel {
 
         installedPackages.add(addLoadingNode());
         pyPi.add(addLoadingNode());
-
-        addUserRepos(root);
 
         //create the tree by passing in the root node
         JTree tree = new JTree(root);
@@ -173,79 +165,5 @@ public class PythonPackagesModel {
 
     private static void refresh(DefaultMutableTreeNode node) {
         ((DefaultTreeModel) model).nodeStructureChanged(node);
-    }
-
-    private static void addUserRepos(DefaultMutableTreeNode root) {
-        try {
-            File file = PythonUtility.REPOS;
-            if (!file.exists()) {
-                return;
-            }
-            JSONArray jsonArray = new JSONArray(Files.readString(file.toPath()));
-            DefaultListModel<Quartet<String, String, String, String>> listModel = new DefaultListModel<>();
-            userRepos = new String[jsonArray.length()];
-            for (int i = 0; i < jsonArray.length(); i++) {
-                JSONObject jsonObject = jsonArray.getJSONObject(i);
-                String name = jsonObject.getString("name");
-                String url = jsonObject.getString("url");
-                String login = jsonObject.getString("login");
-                char[] pass = Keyring.read(login);
-                DefaultMutableTreeNode defaultMutableTreeNode = new PythonRootTreeNode(Triplet.with(name,
-                        login + "@" + (pass != null ? pass : ""), url));
-                defaultMutableTreeNode.add(addLoadingNode());
-                root.add(defaultMutableTreeNode);
-                userRepos[i] = name;
-            }
-        } catch (IOException ex) {
-            Exceptions.printStackTrace(ex);
-        }
-
-    }
-
-    static void loadUserRepos(DefaultMutableTreeNode node) {
-        Triplet triplet = (Triplet) node.getUserObject();
-        String url = triplet.getValue2().toString().strip();
-        String[] cred = triplet.getValue1().toString().split("@");
-        String login = cred[0];
-        String pass = cred[1];
-
-        ProgressHandle createHandle = ProgressHandle.createHandle("Collecting " + triplet.getValue0().toString() + " indexe");
-        createHandle.setInitialDelay(0);
-        new SwingWorker<>() {
-            @Override
-            protected Object doInBackground() throws Exception {
-                Elements repoPackages = getRepoPackages();
-                createHandle.start(repoPackages.size());
-                node.removeAllChildren();
-                int count = 0;
-                for (Element repoPackage : repoPackages) {
-                    count++;
-                    String text = repoPackage.text();
-                    createHandle.progress(text, count);
-                    node.add(new DefaultMutableTreeNode(Triplet.with(text, installedMap
-                            .getOrDefault(text, ""),
-                            url)));
-
-                }
-                return null;
-            }
-
-            @Override
-            protected void done() {
-                refresh(node);
-                createHandle.finish();
-            }
-
-            private Elements getRepoPackages() {
-                kong.unirest.HttpResponse<String> response = Unirest
-                        .get(url)
-                        .basicAuth(login, pass)
-                        .asString();
-                Document parse = Jsoup.parse(response.getBody(), Parser.htmlParser());
-                Elements select = parse.select("body > a");
-                return select;
-            }
-
-        }.execute();
     }
 }

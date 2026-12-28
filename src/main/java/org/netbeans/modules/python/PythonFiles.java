@@ -15,8 +15,8 @@ import java.util.List;
  * Two folders. The server folder holds the language server's environment ({@code .venv}) and the helper
  * files that come with the plugin; it is the folder named by the system property
  * {@code netbeans.python.lsp.dir} when that is set (an install can carry a server it built once), and
- * {@code .pythonlsp} in the user folder otherwise. The user's own files (the server settings, the package
- * repositories, the Python platforms and environments, and the server's log) are always in {@code .pythonlsp}
+ * {@code .pythonlsp} in the user folder otherwise. The user's own files (the server settings,
+ * the Python platforms and environments, and the server's log) are always in {@code .pythonlsp}
  * in the user folder, so they survive a new install. When the property is not set, the two folders are the
  * same folder, as before.
  * <p>
@@ -25,7 +25,7 @@ import java.util.List;
 final class PythonFiles {
 
     /** The user's own files, kept in the user folder. */
-    static final List<String> USER_FILES = List.of("settings.json", "repos.json", "platforms.json", "envs.json");
+    static final List<String> USER_FILES = List.of("settings.json", "platforms.json", "envs.json");
 
     /** The helper files that come with the plugin, kept beside the server. */
     static final List<String> SERVER_FILES = List.of("schema.json", "nb_test_runner.py",

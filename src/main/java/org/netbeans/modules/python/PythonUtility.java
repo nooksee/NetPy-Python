@@ -88,7 +88,7 @@ public class PythonUtility {
             System.getProperty("netbeans.user")).toFile();
 
     /**
-     * Where the user's own files live (server settings, package repositories, platforms, environments, the
+     * Where the user's own files live (server settings, platforms, environments, the
      * server's log): always {@code .pythonlsp} in the user folder, so they survive a new install.
      */
     public static final File PYLSP_USER_DIR = PythonFiles.userFolder(System.getProperty("netbeans.user")).toFile();
@@ -169,7 +169,6 @@ public class PythonUtility {
 
     public static final File SETTINGS = PythonUtility.PYLSP_USER_DIR.toPath().resolve("settings.json").toFile();
     public static final File SETTINGS_SCHEMA = PythonUtility.PYLSP_VENV_DIR.toPath().resolve("schema.json").toFile();
-    public static final File REPOS = PythonUtility.PYLSP_USER_DIR.toPath().resolve("repos.json").toFile();
     public static final File PLATFORMS = PythonUtility.PYLSP_USER_DIR.toPath().resolve("platforms.json").toFile();
     public static final File ENVS = PythonUtility.PYLSP_USER_DIR.toPath().resolve("envs.json").toFile();
     public static final File TEST_RUNNER = PythonUtility.PYLSP_VENV_DIR.toPath().resolve("nb_test_runner.py").toFile();

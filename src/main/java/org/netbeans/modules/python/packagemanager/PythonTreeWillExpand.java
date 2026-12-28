@@ -35,9 +35,6 @@ public class PythonTreeWillExpand implements TreeWillExpandListener {
             case "PyPI":
                 PythonPackagesModel.loadPyPI(node);
                 break;
-            default:
-                PythonPackagesModel.loadUserRepos(node);
-                break;
         }
 
     }
