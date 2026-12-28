@@ -28,6 +28,7 @@ import org.openide.util.NbPreferences;
 /** One transactional store for the raw editor and the Editor options pages. */
 @Messages({
     "CTL_PythonSettingsObject=Python language server settings must be a JSON object.",
+    "CTL_PythonCompletionInCheckbox=Use the checkbox to change automatic completion.",
     "# {0} - conflicting JSON path",
     "CTL_PythonSettingsConflict=Settings changed elsewhere at {0}. Reopen the page or merge the raw text before applying.",
     "# {0} - JSON path with a non-object parent",
@@ -35,12 +36,14 @@ import org.openide.util.NbPreferences;
 })
 public final class PythonEditorSettings {
     private static final Object LOCK = new Object();
+    private static final String AUTO_COMPLETION = "auto_pop_completion";
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private final Path file;
     private final Preferences preferences;
     private final Consumer<String> publisher;
+    private volatile Boolean automaticCompletion;
 
     private static final class DefaultStore {
         static final PythonEditorSettings INSTANCE = new PythonEditorSettings(
@@ -78,6 +81,58 @@ public final class PythonEditorSettings {
         public String text() { return text; }
     }
 
+    /** Configs edits the JSON and the checkbox as one draft of the same file. */
+    record ConfigsDraft(RawSnapshot raw, String editorText, Boolean configured, boolean editable) {
+        boolean completionSelected() {
+            return configured == null || configured;
+        }
+
+        String textToSave(String edited, boolean selected) throws IOException {
+            if (!editable) { return edited; } // Keep damaged text available for repair.
+            if (editorText.equals(edited) && selected == completionSelected()) { return raw.text(); }
+            ObjectNode values = object(edited);
+            if (values.has(AUTO_COMPLETION)) {
+                throw new IOException(Bundle.CTL_PythonCompletionInCheckbox());
+            }
+            if (configured != null || selected != completionSelected()) {
+                values.put(AUTO_COMPLETION, selected);
+            }
+            return text(values);
+        }
+    }
+
+    static ConfigsDraft configsDraft(RawSnapshot raw) {
+        try {
+            ObjectNode visible = object(raw.text());
+            JsonNode value = visible.remove(AUTO_COMPLETION);
+            if (value == null) { return new ConfigsDraft(raw, raw.text(), null, true); }
+            if (value.isBoolean()) {
+                return new ConfigsDraft(raw, text(visible), value.booleanValue(), true);
+            }
+        } catch (IOException ex) {
+            // The raw editor must still expose malformed input for repair.
+        }
+        return new ConfigsDraft(raw, raw.text(), null, false);
+    }
+
+    /** Read the saved switch on first use; keep typing off the settings I/O path thereafter. */
+    public boolean automaticCompletion() {
+        Boolean current = automaticCompletion;
+        if (current != null) { return current; }
+        synchronized (LOCK) {
+            if (automaticCompletion == null) {
+                try {
+                    JsonNode value = object(Files.readString(file)).path(AUTO_COMPLETION);
+                    automaticCompletion = value.isMissingNode() ? true
+                            : value.isBoolean() ? value.booleanValue() : preferences.getBoolean(AUTO_COMPLETION, true);
+                } catch (IOException ex) {
+                    automaticCompletion = preferences.getBoolean(AUTO_COMPLETION, true);
+                }
+            }
+            return automaticCompletion;
+        }
+    }
+
     public RawSnapshot readRaw() throws IOException {
         synchronized (LOCK) {
             return new RawSnapshot(Files.readString(file));
@@ -109,11 +164,16 @@ public final class PythonEditorSettings {
         }
     }
 
-    public static Snapshot parse(String text) throws IOException {
+    private static ObjectNode object(String text) throws IOException {
         JsonNode node = JSON.readTree(text);
-        if (!(node instanceof ObjectNode)) {
+        if (!(node instanceof ObjectNode values)) {
             throw new IOException(Bundle.CTL_PythonSettingsObject());
         }
+        return values;
+    }
+
+    public static Snapshot parse(String text) throws IOException {
+        ObjectNode node = object(text);
         // pylsp accepts partial profiles. Validate supplied values without requiring
         // every sample/default key from the raw editor's historical schema.
         JsonNode schema;
@@ -131,7 +191,7 @@ public final class PythonEditorSettings {
         } catch (RuntimeException ex) {
             throw new IOException(ex.getMessage(), ex);
         }
-        return new Snapshot(text, (ObjectNode) node);
+        return new Snapshot(text, node);
     }
 
     private static void optional(JsonNode schema) {
@@ -182,7 +242,7 @@ public final class PythonEditorSettings {
                 write(result);
             } else {
                 // An explicit raw Apply can also repair the existing preference's agreement.
-                preferences.putBoolean("auto_pop_completion", merged.path("auto_pop_completion").asBoolean(true));
+                rememberCompletion(result.values);
             }
             return result;
         }
@@ -204,8 +264,14 @@ public final class PythonEditorSettings {
         } finally {
             Files.deleteIfExists(temporary);
         }
-        preferences.putBoolean("auto_pop_completion", result.values.path("auto_pop_completion").asBoolean(true));
+        rememberCompletion(result.values);
         publisher.accept(result.text);
+    }
+
+    private void rememberCompletion(ObjectNode values) {
+        boolean enabled = values.path(AUTO_COMPLETION).asBoolean(true);
+        preferences.putBoolean(AUTO_COMPLETION, enabled);
+        automaticCompletion = enabled;
     }
 
     private static void changes(JsonNode before, JsonNode after, List<String> path, List<List<String>> result) {

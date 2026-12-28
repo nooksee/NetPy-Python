@@ -1,5 +1,5 @@
 {
-    "auto_pop_completion": false,
+    "auto_pop_completion": true,
     "configurationSources": [
         "pycodestyle"
     ],

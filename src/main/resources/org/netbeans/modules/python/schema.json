@@ -4,8 +4,8 @@
     "type": "object",
     "properties": {
         "auto_pop_completion": {
-            "default": false,
-            "examples": [false],
+            "default": true,
+            "examples": [true],
             "type": "boolean"
         },
         "plugins": {

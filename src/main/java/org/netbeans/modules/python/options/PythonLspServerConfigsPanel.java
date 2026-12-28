@@ -3,6 +3,7 @@ package org.netbeans.modules.python.options;
 import java.awt.event.ActionEvent;
 import java.io.IOException;
 import javax.swing.DefaultListModel;
+import javax.swing.JCheckBox;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
@@ -14,6 +15,10 @@ import org.openide.util.NbPreferences;
 import org.openide.util.RequestProcessor;
 import org.openide.util.NbBundle;
 
+@NbBundle.Messages({
+    "CTL_PythonAutoCompletion=Show completion automatically",
+    "DESC_PythonAutoCompletion=Show Python code template suggestions while typing."
+})
 final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -106,12 +111,16 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
     }
 
     private final PythonLspServerConfigsOptionsPanelController controller;
-    private PythonEditorSettings.RawSnapshot snapshot;
+    private final JCheckBox completionCheckBox = new JCheckBox(Bundle.CTL_PythonAutoCompletion());
+    private PythonEditorSettings.ConfigsDraft draft;
     private boolean loading;
 
     PythonLspServerConfigsPanel(PythonLspServerConfigsOptionsPanelController controller) {
         this.controller = controller;
         initComponents();
+        completionCheckBox.setToolTipText(Bundle.DESC_PythonAutoCompletion());
+        completionCheckBox.addActionListener(e -> { if (!loading) { controller.changed(); } });
+        add(completionCheckBox, java.awt.BorderLayout.NORTH);
         lspList.setCellRenderer(new PythonPackagesListRenderer());
         //  listen to changes in form fields and call controller.changed()
         DocumentListener dl = new DocumentListener() {
@@ -288,13 +297,13 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
     void load() {
         loading = true;
         try {
-            snapshot = PythonEditorSettings.getDefault().readRaw();
-            lspEditorPane.setText(snapshot.text());
+            showDraft(PythonEditorSettings.getDefault().readRaw());
             lspServerCheckBox.setSelected(NbPreferences.root().getBoolean("autoUpdate", false));
             errroLabel.setText(" ");
             valid(); // Show validation feedback without hiding damaged raw text.
         } catch (IOException ex) {
-            snapshot = null;
+            draft = null;
+            completionCheckBox.setEnabled(false);
             errroLabel.setText(ex.getMessage());
         } finally {
             loading = false;
@@ -317,15 +326,22 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
         });
     }
 
+    private void showDraft(PythonEditorSettings.RawSnapshot raw) {
+        draft = PythonEditorSettings.configsDraft(raw);
+        completionCheckBox.setEnabled(draft.editable());
+        completionCheckBox.setSelected(draft.completionSelected());
+        lspEditorPane.setText(draft.editorText());
+    }
+
     boolean store() {
         if (!controller.isChanged()) { return true; }
-        if (snapshot == null) { return false; }
+        if (draft == null) { return false; }
         try {
-            String edited = lspEditorPane.getText();
-            if (!edited.equals(snapshot.text())) {
-                snapshot = PythonEditorSettings.getDefault().applyRaw(snapshot, edited);
+            String edited = draft.textToSave(lspEditorPane.getText(), completionCheckBox.isSelected());
+            if (!edited.equals(draft.raw().text())) {
+                var saved = PythonEditorSettings.getDefault().applyRaw(draft.raw(), edited);
                 loading = true;
-                try { lspEditorPane.setText(snapshot.text()); } finally { loading = false; }
+                try { showDraft(saved); } finally { loading = false; }
             }
             NbPreferences.root().putBoolean("autoUpdate", lspServerCheckBox.isSelected());
             errroLabel.setText(" ");
@@ -337,9 +353,9 @@ final class PythonLspServerConfigsPanel extends javax.swing.JPanel {
     }
 
     boolean valid() {
-        if (snapshot == null) { return false; }
+        if (draft == null) { return false; }
         try {
-            PythonEditorSettings.parse(lspEditorPane.getText());
+            PythonEditorSettings.parse(draft.textToSave(lspEditorPane.getText(), completionCheckBox.isSelected()));
             errroLabel.setText(" ");
             return true;
         } catch (IOException ex) {

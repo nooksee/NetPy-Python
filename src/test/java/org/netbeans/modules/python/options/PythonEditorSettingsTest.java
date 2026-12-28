@@ -109,6 +109,94 @@ public class PythonEditorSettingsTest {
         assertFalse(result.values().has("auto_pop_completion"));
     }
 
+    @Test public void freshBundledAndAbsentSettingsDefaultToAutomaticCompletion() throws Exception {
+        var json = new ObjectMapper();
+        try (var settings = getClass().getResourceAsStream("/org/netbeans/modules/python/settings.json");
+                var schema = getClass().getResourceAsStream("/org/netbeans/modules/python/schema.json")) {
+            assertTrue(json.readTree(settings).path("auto_pop_completion").booleanValue());
+            assertTrue(json.readTree(schema).at("/properties/auto_pop_completion/default").booleanValue());
+        }
+        Files.writeString(file, "{}");
+        prefs.putBoolean("auto_pop_completion", false);
+        var draft = PythonEditorSettings.configsDraft(store.readRaw());
+        assertTrue(draft.completionSelected());
+        assertTrue(store.automaticCompletion());
+        assertFalse(store.read().values().has("auto_pop_completion"));
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test public void savedBooleansWinOverTheOldPreferenceWithoutWritingOnOpen() throws Exception {
+        for (boolean value : List.of(false, true)) {
+            String saved = "{\"auto_pop_completion\":" + value + "}";
+            Files.writeString(file, saved);
+            prefs.putBoolean("auto_pop_completion", !value);
+            var reopened = new PythonEditorSettings(file, prefs, sent::add);
+            assertEquals(value, reopened.automaticCompletion());
+            assertEquals(value, PythonEditorSettings.configsDraft(reopened.readRaw()).completionSelected());
+            assertEquals(saved, Files.readString(file));
+            assertEquals(!value, prefs.getBoolean("auto_pop_completion", value));
+        }
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test public void checkboxAndRawEditsUseTheSameTransactionAndKeepProviderPayload() throws Exception {
+        assertFalse(store.automaticCompletion());
+        var draft = PythonEditorSettings.configsDraft(store.readRaw());
+        assertFalse(draft.editorText().contains("auto_pop_completion"));
+        String before = Files.readString(file);
+        String staged = draft.textToSave(draft.editorText(), true);
+        assertEquals(before, Files.readString(file));
+        assertFalse(store.automaticCompletion());
+        assertTrue(sent.isEmpty());
+        store.applyRaw(draft.raw(), staged);
+        assertTrue(store.automaticCompletion());
+        assertEquals(PythonLspSettings.payload(before), PythonLspSettings.payload(Files.readString(file)));
+        assertEquals(1, sent.size());
+        var reopened = new PythonEditorSettings(file, prefs, sent::add);
+        assertTrue(reopened.automaticCompletion());
+        draft = PythonEditorSettings.configsDraft(reopened.readRaw());
+        reopened.applyRaw(draft.raw(), draft.textToSave(draft.editorText().replace("42", "43"), false));
+        assertFalse(reopened.automaticCompletion());
+        assertEquals(43, reopened.read().values().at("/plugins/unknown/answer").intValue());
+    }
+
+    @Test public void uncheckedChangeCannotBeSmuggledThroughProjectedJson() throws Exception {
+        var draft = PythonEditorSettings.configsDraft(store.readRaw());
+        try { draft.textToSave("{\"auto_pop_completion\":true}", false); fail(); }
+        catch (IOException ex) { assertTrue(ex.getMessage().contains("checkbox")); }
+        assertFalse(store.automaticCompletion());
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test public void unchangedCheckboxDoesNotOverwriteACompetingSave() throws Exception {
+        var draft = PythonEditorSettings.configsDraft(store.readRaw());
+        edit(store.read(), true, "auto_pop_completion");
+        store.applyRaw(draft.raw(), draft.textToSave(draft.editorText().replace("42", "43"), false));
+        assertTrue(store.automaticCompletion());
+        assertEquals(43, store.read().values().at("/plugins/unknown/answer").intValue());
+    }
+
+    @Test public void configsProjectionLeavesTheMissingValueMissingWhenRawTextChanges() throws Exception {
+        Files.writeString(file, "{\"unknown\":2}");
+        var draft = PythonEditorSettings.configsDraft(store.readRaw());
+        assertTrue(draft.completionSelected());
+        store.applyRaw(draft.raw(), draft.textToSave("{\"unknown\":3}", true));
+        assertTrue(store.automaticCompletion());
+        assertFalse(store.read().values().has("auto_pop_completion"));
+    }
+
+    @Test public void damagedCompletionValueCanStillBeRepairedAsRawText() throws Exception {
+        String malformed = "{\"auto_pop_completion\":\"bad\",\"unknown\":17}";
+        Files.writeString(file, malformed);
+        var draft = PythonEditorSettings.configsDraft(store.readRaw());
+        assertFalse(draft.editable());
+        assertEquals(malformed, draft.editorText());
+        var fixed = store.applyRaw(draft.raw(), draft.textToSave(malformed.replace("\"bad\"", "false"), true));
+        assertTrue(PythonEditorSettings.configsDraft(fixed).editable());
+        assertFalse(store.automaticCompletion());
+        assertEquals(17, store.read().values().get("unknown").intValue());
+    }
+
     @Test public void readingAndPreparingAnEditDoNotApplyIt() throws Exception {
         var base = store.read(); String before = Files.readString(file);
         PythonFormattingSettings.edit(base, "black", 100, 2, true);
