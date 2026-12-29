@@ -11,8 +11,8 @@
             <url>https://packages.jetbrains.team/maven/p/ij/intellij-dependencies</url>
         </repository>
     </repositories>
-    <name>netbeansPython</name>
-    <description>Netbeans Support for Python</description>
+    <name>Python</name>
+    <description>Python development in NetPy</description>
     <url>${git.url}</url>
     <developers>
         <developer>
