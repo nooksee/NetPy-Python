@@ -16,7 +16,7 @@ import org.openide.util.RequestProcessor;
  *
  * @author albilu
  */
-@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = ParserFactory.class)
+@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = ParserFactory.class, position = 800)
 public class PythonTestParser extends ParserFactory {
 
     @Override

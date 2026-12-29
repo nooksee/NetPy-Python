@@ -12,7 +12,7 @@ import org.netbeans.api.editor.mimelookup.MimeRegistration;
 import org.netbeans.modules.editor.NbEditorKit;
 import org.netbeans.modules.python.PythonUtility;
 
-@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = EditorKit.class)
+@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = EditorKit.class, position = 700)
 public class PythonEditorKit extends NbEditorKit {
 
     private static final long serialVersionUID = 1L;

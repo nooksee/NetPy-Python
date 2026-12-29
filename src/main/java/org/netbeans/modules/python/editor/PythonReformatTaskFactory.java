@@ -9,7 +9,7 @@ import org.netbeans.api.editor.mimelookup.MimeRegistration;
 import org.netbeans.modules.editor.indent.spi.Context;
 import org.netbeans.modules.editor.indent.spi.ReformatTask;
 
-@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = ReformatTask.Factory.class)
+@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = ReformatTask.Factory.class, position = 400)
 public class PythonReformatTaskFactory implements ReformatTask.Factory {
 
     @Override

@@ -9,7 +9,7 @@ import org.netbeans.spi.editor.typinghooks.TypedTextInterceptor;
  *
  * @author albilu
  */
-@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = TypedTextInterceptor.Factory.class)
+@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = TypedTextInterceptor.Factory.class, position = 500)
 public class PythonTypedTextFactory implements TypedTextInterceptor.Factory {
 
     @Override

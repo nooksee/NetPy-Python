@@ -21,7 +21,7 @@ import org.openide.filesystems.FileUtil;
 import org.openide.util.NbBundle;
 import org.openide.util.NbBundle.Messages;
 
-@TemplateRegistration(folder = "Project/Python", displayName = "#PythonExtSourceProject_displayName",
+@TemplateRegistration(folder = "Project/Python", position = 200, displayName = "#PythonExtSourceProject_displayName",
         description = "PythonExtSourceProjectDescription.html",
         iconBase = "org/netbeans/modules/python/python-2.png")
 @Messages("PythonExtSourceProject_displayName=Project from Sources")

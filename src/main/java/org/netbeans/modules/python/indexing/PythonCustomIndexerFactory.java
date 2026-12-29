@@ -18,7 +18,7 @@ import org.openide.filesystems.FileObject;
  *
  * @author albilu
  */
-@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = CustomIndexerFactory.class)
+@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = CustomIndexerFactory.class, position = 300)
 public class PythonCustomIndexerFactory extends CustomIndexerFactory {
 
     public static final Logger LOG = Logger.getLogger(PythonCustomIndexerFactory.class.getName());

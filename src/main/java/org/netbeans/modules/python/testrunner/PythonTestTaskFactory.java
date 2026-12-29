@@ -11,7 +11,7 @@ import org.netbeans.modules.parsing.api.Snapshot;
 import org.netbeans.modules.parsing.spi.TaskFactory;
 import org.netbeans.modules.python.PythonUtility;
 
-@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = TaskFactory.class)
+@MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE, service = TaskFactory.class, position = 100)
 public class PythonTestTaskFactory extends TaskFactory {
 
     @Override

@@ -10,7 +10,7 @@ import org.openide.util.Exceptions;
 import org.openide.util.Lookup;
 
 @MimeRegistration(mimeType = PythonUtility.PYTHON_MIME_TYPE,
-        service = LanguageServerProvider.class)
+        service = LanguageServerProvider.class, position = 600)
 public class PythonLspClient implements LanguageServerProvider {
 
     @Override

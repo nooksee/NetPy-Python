@@ -32,7 +32,7 @@ import org.openide.util.Exceptions;
 import org.openide.util.NbBundle;
 import org.openide.util.NbBundle.Messages;
 
-@TemplateRegistration(folder = "Project/Python",
+@TemplateRegistration(folder = "Project/Python", position = 300,
         displayName = "#PythonPoetry_displayName",
         description = "PythonPoetryDescription.html",
         iconBase = "org/netbeans/modules/python/poetry.png"

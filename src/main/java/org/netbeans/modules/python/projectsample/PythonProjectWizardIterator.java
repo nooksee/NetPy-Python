@@ -40,7 +40,7 @@ import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
-@TemplateRegistration(folder = "Project/Python",
+@TemplateRegistration(folder = "Project/Python", position = 100,
         displayName = "#PythonProject_displayName",
         description = "PythonProjectDescription.html",
         iconBase = "org/netbeans/modules/python/python-2.png",
