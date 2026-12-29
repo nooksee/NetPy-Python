@@ -209,4 +209,87 @@ ${_summary_}
 """]]></code>
         <description><![CDATA[Document parameters, exceptions and return value]]></description>
     </codetemplate>
+    <!-- Adapted for NetBeans from the JetBrains live templates listed in NOTICE. -->
+    <!-- Opted-in multiline snippets supply their own relative indent; other new snippets use local indent. -->
+    <codetemplate abbreviation="super" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[super().${method default="method"}(${cursor})${no-format}]]></code>
+        <description><![CDATA[Call a method on the parent class]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="main" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[if __name__ == "__main__":
+    ${cursor}pass${no-indent netpy-relative-indent="true"}]]></code>
+        <description><![CDATA[Run code only when the file is executed directly]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="iter" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[for ${item default="item"} in ${items default="items"}:
+    ${cursor}pass${no-indent netpy-relative-indent="true"}]]></code>
+        <description><![CDATA[Loop over the items in an iterable]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="itere" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[for ${index default="index"}, ${item default="item"} in enumerate(${items default="items"}):
+    ${cursor}pass${no-indent netpy-relative-indent="true"}]]></code>
+        <description><![CDATA[Loop over items and their indices]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="compl" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[[${item default="item"} for ${item} in ${items default="items"}]${cursor}${no-format}]]></code>
+        <description><![CDATA[Build a list from an iterable]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="compli" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[[${item default="item"} for ${item} in ${items default="items"} if ${condition default="condition"}]${cursor}${no-format}]]></code>
+        <description><![CDATA[Build a list from items that match a condition]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="compg" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[(${item default="item"} for ${item} in ${items default="items"})${cursor}${no-format}]]></code>
+        <description><![CDATA[Yield items with a generator expression]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="compgi" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[(${item default="item"} for ${item} in ${items default="items"} if ${condition default="condition"})${cursor}${no-format}]]></code>
+        <description><![CDATA[Yield matching items with a generator expression]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="comps" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[{${item default="item"} for ${item} in ${items default="items"}}${cursor}${no-format}]]></code>
+        <description><![CDATA[Build a set from an iterable]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="compsi" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[{${item default="item"} for ${item} in ${items default="items"} if ${condition default="condition"}}${cursor}${no-format}]]></code>
+        <description><![CDATA[Build a set from items that match a condition]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="compd" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[{${key default="key"}: ${value default="value"} for ${key}, ${value} in ${items default="items"}}${cursor}${no-format}]]></code>
+        <description><![CDATA[Build a dictionary from key-value pairs]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="compdi" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[{${key default="key"}: ${value default="value"} for ${key}, ${value} in ${items default="items"} if ${condition default="condition"}}${cursor}${no-format}]]></code>
+        <description><![CDATA[Build a dictionary from pairs that match a condition]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="prop" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[@property
+def ${name default="name"}(self):
+    return ${cursor}None${no-indent netpy-relative-indent="true"}]]></code>
+        <description><![CDATA[Define a read-only property]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="props" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[@property
+def ${name default="name"}(self):
+    return ${cursor}None
+
+@${name}.setter
+def ${name}(self, value):
+    pass${no-indent netpy-relative-indent="true"}]]></code>
+        <description><![CDATA[Define a property with a getter and setter]]></description>
+    </codetemplate>
+    <codetemplate abbreviation="propsd" xml:space="preserve" contexts="python-code">
+        <code><![CDATA[@property
+def ${name default="name"}(self):
+    return ${cursor}None
+
+@${name}.setter
+def ${name}(self, value):
+    pass
+
+@${name}.deleter
+def ${name}(self):
+    pass${no-indent netpy-relative-indent="true"}]]></code>
+        <description><![CDATA[Define a property with a getter, setter and deleter]]></description>
+    </codetemplate>
 </codetemplates>
