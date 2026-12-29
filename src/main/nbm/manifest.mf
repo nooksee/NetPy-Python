@@ -2,13 +2,12 @@ Manifest-Version: 1.0
 OpenIDE-Module-Install: org/netbeans/modules/python/Installer.class
 OpenIDE-Module-Layer: org/netbeans/modules/python/layer.xml
 OpenIDE-Module-Localizing-Bundle: org/netbeans/modules/python/Bundle.properties
-OpenIDE-Module-Display-Category: Base IDE
+OpenIDE-Module-Display-Category: Editing
 OpenIDE-Module-Requires: org.openide.windows.WindowManager
-OpenIDE-Module-Long-Description: <html>
- <p>Create Python projects and manage interpreters.</p>
+OpenIDE-Module-Long-Description: <p>Create Python projects and manage
+  interpreters.</p>
  <p>Edit Python with code completion, then run and debug your code.
   Run tests with unittest or pytest.</p>
  <p>Based on the Python plugin for Apache NetBeans by albilu and
   contributors.</p>
- </html>
 OpenIDE-Module-Specification-Version: 1.9.91.8
