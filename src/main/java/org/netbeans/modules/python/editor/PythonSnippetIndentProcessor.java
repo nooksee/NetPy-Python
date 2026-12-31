@@ -16,6 +16,7 @@ import org.openide.util.Exceptions;
 public final class PythonSnippetIndentProcessor implements CodeTemplateProcessorFactory {
 
     private static final String RELATIVE_INDENT_HINT = "netpy-relative-indent";
+    private static final String PRESERVE_LITERAL_INDENT_HINT = "netpy-preserve-literal-indent";
     private static final int TEMPLATE_INDENT = 4;
 
     @Override
@@ -29,6 +30,10 @@ public final class PythonSnippetIndentProcessor implements CodeTemplateProcessor
         public void updateDefaultValues() {
             CodeTemplateParameter noIndent = request.getMasterParameter(CodeTemplateParameter.NO_INDENT_PARAMETER_NAME);
             if (noIndent == null || !"true".equals(noIndent.getHints().get(RELATIVE_INDENT_HINT))) {
+                return;
+            }
+            // For a template made entirely of a multiline string, continuation spacing is string data.
+            if ("true".equals(noIndent.getHints().get(PRESERVE_LITERAL_INDENT_HINT))) {
                 return;
             }
             JTextComponent editor = request.getComponent();
